@@ -30,21 +30,30 @@ export function useStockChange(householdId: string) {
     },
   });
 
+  function adjust(item: Item, delta: number) {
+    const quantity = Math.max((item.quantity ?? 0) + delta, 0);
+    mutation.mutate({
+      item,
+      update: { quantity, ...(delta > 0 && { marked_low: false }) },
+      save: () => adjustQuantity(item.id, delta),
+    });
+  }
+
+  function changeInStock(item: Item, inStock: boolean) {
+    mutation.mutate({
+      item,
+      update: { in_stock: inStock, ...(inStock && { marked_low: false }) },
+      save: () => setInStock(item.id, inStock),
+    });
+  }
+
   return {
-    adjust(item: Item, delta: number) {
-      const quantity = Math.max((item.quantity ?? 0) + delta, 0);
-      mutation.mutate({
-        item,
-        update: { quantity, ...(delta > 0 && { marked_low: false }) },
-        save: () => adjustQuantity(item.id, delta),
-      });
-    },
-    setInStock(item: Item, inStock: boolean) {
-      mutation.mutate({
-        item,
-        update: { in_stock: inStock, ...(inStock && { marked_low: false }) },
-        save: () => setInStock(item.id, inStock),
-      });
+    adjust,
+    setInStock: changeInStock,
+    // Checking an item off the grocery list: counters add what was bought, yes/no items become yes.
+    restock(item: Item, bought: number) {
+      if (item.tracking_type === 'counter') adjust(item, bought);
+      else changeInStock(item, true);
     },
   };
 }

@@ -47,6 +47,7 @@ function Screens() {
         <Stack.Screen name="household/[id]/settings" options={{ title: 'Household settings' }} />
         <Stack.Screen name="household/[id]/category" options={{ title: 'Category' }} />
         <Stack.Screen name="household/[id]/item" options={{ title: 'Item' }} />
+        <Stack.Screen name="household/[id]/grocery" options={{ title: 'Grocery list' }} />
         <Stack.Screen name="join/index" options={{ title: 'Join a household' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>

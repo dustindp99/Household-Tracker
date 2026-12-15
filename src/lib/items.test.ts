@@ -1,4 +1,4 @@
-import { canEditItems, formatStock, parseCount } from './items';
+import { canEditItems, formatStock, groceryList, type Item, itemStatus, parseCount } from './items';
 
 jest.mock('./supabase', () => ({ supabase: {} }));
 
@@ -34,5 +34,65 @@ describe('formatStock', () => {
   it('shows a yes/no item as Yes or No', () => {
     expect(formatStock({ tracking_type: 'yes_no', quantity: null, in_stock: true })).toBe('Yes');
     expect(formatStock({ tracking_type: 'yes_no', quantity: null, in_stock: false })).toBe('No');
+  });
+});
+
+describe('itemStatus', () => {
+  const counter = (quantity: number, low_threshold: number | null = null, marked_low = false) =>
+    ({ tracking_type: 'counter', quantity, in_stock: null, low_threshold, marked_low }) as const;
+  const yesNo = (in_stock: boolean, marked_low = false) =>
+    ({ tracking_type: 'yes_no', quantity: null, in_stock, low_threshold: null, marked_low }) as const;
+
+  it.each([
+    ['a counter at 0', counter(0), 'out'],
+    ['a counter at 0 that is also marked low', counter(0, 2, true), 'out'],
+    ['a counter at its threshold', counter(2, 2), 'low'],
+    ['a counter below its threshold', counter(1, 2), 'low'],
+    ['a counter above its threshold', counter(3, 2), 'ok'],
+    ['a counter with no threshold', counter(1), 'ok'],
+    ['a counter marked low', counter(10, null, true), 'low'],
+    ['a yes/no set to no', yesNo(false), 'out'],
+    ['a yes/no set to yes', yesNo(true), 'ok'],
+    ['a yes/no marked low', yesNo(true, true), 'low'],
+  ])('%s is %s', (_, item, expected) => {
+    expect(itemStatus(item)).toBe(expected);
+  });
+});
+
+describe('groceryList', () => {
+  const item = (id: string, category_id: string, quantity: number, extra: Partial<Item> = {}) =>
+    ({
+      id,
+      category_id,
+      name: id,
+      tracking_type: 'counter',
+      quantity,
+      in_stock: null,
+      low_threshold: 2,
+      marked_low: false,
+      ...extra,
+    }) as Item;
+  const kitchen = { id: 'kitchen', name: 'Kitchen' } as never;
+  const bathroom = { id: 'bathroom', name: 'Bathroom' } as never;
+
+  it('groups out and low items by category, out first, and skips the rest', () => {
+    const list = groceryList(
+      [kitchen, bathroom],
+      [
+        item('Butter', 'kitchen', 1),
+        item('Milk', 'kitchen', 0),
+        item('Eggs', 'kitchen', 6),
+        item('Apples', 'kitchen', 1),
+        item('Soap', 'bathroom', 9),
+      ],
+    );
+    expect(list.map((s) => [s.category.id, s.items.map((i) => i.name)])).toEqual([
+      ['kitchen', ['Milk', 'Apples', 'Butter']],
+    ]);
+  });
+
+  it('includes items marked low by hand', () => {
+    const list = groceryList([bathroom], [item('Soap', 'bathroom', 9, { marked_low: true })]);
+    expect(list[0].items.map((i) => i.name)).toEqual(['Soap']);
   });
 });

@@ -4,9 +4,16 @@ import { useCallback } from 'react';
 import { Button, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { StatusBadge } from '@/components/StatusBadge';
 import { Stepper } from '@/components/Stepper';
 import { errorMessage, getHousehold, listMembers } from '@/lib/households';
-import { canEditItems, formatStock, listCategories, listItems } from '@/lib/items';
+import {
+  canEditItems,
+  formatStock,
+  itemStatus,
+  listCategories,
+  listItems,
+} from '@/lib/items';
 import { useHouseholdSync } from '@/lib/useHouseholdSync';
 import { useIsOnline } from '@/lib/useIsOnline';
 import { useStockChange } from '@/lib/useStock';
@@ -79,6 +86,13 @@ export default function InventoryScreen() {
       {header}
       {offlineBanner}
 
+      {categories.data.length > 0 && (
+        <Button
+          title={`Grocery list (${items.data.filter((item) => itemStatus(item) !== 'ok').length})`}
+          onPress={() => router.push({ pathname: '/household/[id]/grocery', params: { id } })}
+        />
+      )}
+
       {categories.data.length === 0 && (
         <Text style={styles.body}>
           {canEditItems(me.role)
@@ -120,11 +134,17 @@ export default function InventoryScreen() {
                       accessibilityRole="button"
                       accessibilityHint="Edit this item"
                     >
-                      <Text style={styles.body}>{item.name}</Text>
+                      <View style={styles.nameRow}>
+                        <Text style={styles.body}>{item.name}</Text>
+                        <StatusBadge status={itemStatus(item)} />
+                      </View>
                     </Pressable>
                   </Link>
                 ) : (
-                  <Text style={[styles.body, styles.name]}>{item.name}</Text>
+                  <View style={[styles.name, styles.nameRow]}>
+                    <Text style={styles.body}>{item.name}</Text>
+                    <StatusBadge status={itemStatus(item)} />
+                  </View>
                 )}
 
                 {!canEdit ? (
@@ -216,6 +236,12 @@ const styles = StyleSheet.create({
   name: {
     flex: 1,
     paddingVertical: 12,
+  },
+  nameRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   toggle: {
     alignItems: 'center',

@@ -30,6 +30,7 @@ const eggs = {
   quantity: 6,
   in_stock: null,
   low_threshold: 2,
+  marked_low: false,
 };
 
 async function renderScreen(params: Record<string, string>) {
@@ -66,6 +67,7 @@ it('creates an empty counter by default', async () => {
     quantity: 0,
     in_stock: null,
     low_threshold: null,
+    marked_low: false,
   });
   expect(router.back).toHaveBeenCalled();
 });
@@ -132,4 +134,30 @@ it('stays on the form and explains when saving fails', async () => {
   await fireEvent.press(screen.getByText('Save'));
   expect(await screen.findByText('That name is already in use.')).toBeTruthy();
   expect(router.back).not.toHaveBeenCalled();
+});
+
+it('adds an item as running low, which puts it on the grocery list', async () => {
+  await renderScreen({ categoryId: 'c1' });
+  await fireEvent.changeText(screen.getByLabelText('Item name'), 'Dish soap');
+  await fireEvent.press(screen.getByText('Yes/No'));
+  await fireEvent(screen.getByLabelText('Running low'), 'valueChange', true);
+  await fireEvent.press(screen.getByText('Save'));
+  expect(createItem).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Dish soap', in_stock: true, marked_low: true }),
+  );
+});
+
+it('clears a running-low mark by hand', async () => {
+  (listItems as jest.Mock).mockResolvedValue([{ ...eggs, marked_low: true }]);
+  await renderScreen({ itemId: 'i1' });
+  await fireEvent(screen.getByLabelText('Running low'), 'valueChange', false);
+  await fireEvent.press(screen.getByText('Save'));
+  expect(updateItem).toHaveBeenCalledWith('i1', expect.objectContaining({ marked_low: false }));
+});
+
+it('hides the running-low switch for an item that is out', async () => {
+  await renderScreen({ categoryId: 'c1' });
+  expect(screen.queryByLabelText('Running low')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Quantity'), '3');
+  expect(screen.getByLabelText('Running low')).toBeTruthy();
 });

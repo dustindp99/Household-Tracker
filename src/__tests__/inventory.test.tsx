@@ -44,6 +44,8 @@ function testClient() {
   });
 }
 
+const stock = { quantity: null, in_stock: null, low_threshold: null, marked_low: false };
+
 async function renderAs(
   role: string | null,
   categories = [{ id: 'c1', name: 'Kitchen' }, { id: 'c2', name: 'Bathroom' }],
@@ -52,8 +54,17 @@ async function renderAs(
   (listMembers as jest.Mock).mockResolvedValue(role ? [{ user_id: 'me', role }] : []);
   (listCategories as jest.Mock).mockResolvedValue(categories);
   (listItems as jest.Mock).mockResolvedValue([
-    { id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6, in_stock: null },
-    { id: 'i2', category_id: 'c1', name: 'Dish soap', tracking_type: 'yes_no', quantity: null, in_stock: false },
+    { ...stock, id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6 },
+    { ...stock, id: 'i2', category_id: 'c1', name: 'Dish soap', tracking_type: 'yes_no', in_stock: false },
+    {
+      ...stock,
+      id: 'i3',
+      category_id: 'c2',
+      name: 'Toothpaste',
+      tracking_type: 'counter',
+      quantity: 1,
+      low_threshold: 1,
+    },
   ]);
   const client = testClient();
   await render(
@@ -71,6 +82,18 @@ it('groups items under their categories and shows their stock to a viewer', asyn
   expect(screen.getByText('6')).toBeTruthy();
   expect(screen.getByText('Dish soap')).toBeTruthy();
   expect(screen.getByText('No')).toBeTruthy();
+});
+
+it('labels items that are out or low', async () => {
+  await renderAs('viewer', [
+    { id: 'c1', name: 'Kitchen' },
+    { id: 'c2', name: 'Bathroom' },
+    { id: 'c3', name: 'Garage' },
+  ]);
+  await screen.findByText('Eggs');
+  expect(screen.getAllByText('Out')).toHaveLength(1);
+  expect(screen.getAllByText('Low')).toHaveLength(1);
+  expect(screen.getByText('Grocery list (2)')).toBeTruthy();
   expect(screen.getByText('No items yet.')).toBeTruthy();
 });
 

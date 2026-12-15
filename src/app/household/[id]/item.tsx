@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { errorMessage } from '@/lib/households';
@@ -42,6 +42,7 @@ function ItemForm(props: {
   const [quantity, setQuantity] = useState(item?.quantity?.toString() ?? '0');
   const [inStock, setInStock] = useState<'yes' | 'no'>(item?.in_stock === false ? 'no' : 'yes');
   const [threshold, setThreshold] = useState(item?.low_threshold?.toString() ?? '');
+  const [markedLow, setMarkedLow] = useState(item?.marked_low ?? false);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -50,6 +51,8 @@ function ItemForm(props: {
   const parsedThreshold = parseCount(threshold);
   const isThresholdValid = !threshold.trim() || (parsedThreshold !== null && parsedThreshold >= 1);
   const isValid = !!name.trim() && (!isCounter || (parsedQuantity !== null && isThresholdValid));
+  // An item that's out is already on the grocery list, so "running low" only applies to one you have.
+  const wouldBeOut = isCounter ? parsedQuantity === 0 : inStock === 'no';
 
   async function run(action: () => Promise<void>) {
     setIsBusy(true);
@@ -78,6 +81,7 @@ function ItemForm(props: {
           name,
           tracking_type: trackingType,
           low_threshold: lowThreshold,
+          marked_low: markedLow && !wouldBeOut,
           ...stock,
         }),
       );
@@ -90,6 +94,9 @@ function ItemForm(props: {
     }
     if (!isCounter && stock.in_stock !== item.in_stock) {
       changes.in_stock = stock.in_stock;
+    }
+    if (!wouldBeOut && markedLow !== item.marked_low) {
+      changes.marked_low = markedLow;
     }
     return run(() => updateItem(item.id, changes));
   }
@@ -155,6 +162,16 @@ function ItemForm(props: {
           <Text style={styles.label}>Do you have it?</Text>
           <ChoiceChips options={STOCK_OPTIONS} selected={inStock} onSelect={setInStock} />
         </>
+      )}
+
+      {!wouldBeOut && (
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.switchLabel}>Running low</Text>
+            <Text style={styles.label}>Puts it on the grocery list until it's restocked.</Text>
+          </View>
+          <Switch value={markedLow} onValueChange={setMarkedLow} accessibilityLabel="Running low" />
+        </View>
       )}
 
       <Button title="Save" onPress={save} disabled={isBusy || !isValid} />
@@ -236,6 +253,19 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     fontSize: 16,
     padding: 12,
+  },
+  switchRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  switchText: {
+    flex: 1,
+    gap: 2,
+  },
+  switchLabel: {
+    fontSize: 16,
   },
   error: {
     color: '#b00020',

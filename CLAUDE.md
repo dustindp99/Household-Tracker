@@ -26,8 +26,8 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Invites: single-use and expire after 7 days. The owner picks the invitee's role. Each invite has a code and a tappable link; the link needs a small hosted website (`EXPO_PUBLIC_INVITE_BASE_URL`), which is still to be decided.
 - Roles: owner has full permissions; editor can change items, categories and stock, and import lists; viewer is read-only. All roles manage their own notifications. Each household has exactly one owner, who can't leave: they must transfer ownership first, or delete the household.
 - Notifications: per-item opt-in, off by default, fired only when an item's status changes and never to the member who made the change. Each member can also turn on a daily household summary at a time they pick, sent only if something is low or out.
-- Items: status (out, low, OK) is derived, not stored. Any item can be set to low explicitly by a user, and that flag clears on restock.
-- Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought).
+- Items: status (out, low, OK) is derived, not stored. Out means a counter at 0 or a yes/no set to no. A counter is low at or below its threshold. Any item can be set to low explicitly by a user, and that flag clears on restock. Owners and editors can also clear it by hand.
+- Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought, in a field that starts empty). It opens from a button on the household screen and groups items by category, out before low.
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
 - Offline: cached data is saved on the phone and viewable, but changes need a connection.
 - Live sync: database triggers announce changes on a private Realtime channel per household (`household:<id>`). Messages carry only the table and row ID, and the app refetches through row-level security.
@@ -37,7 +37,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 2. Create or join a household, with roles and row-level security tests (done)
 3. Categories and items (done)
 4. Counters, toggles and live sync (done)
-5. Low and out status, grocery list
+5. Low and out status, grocery list (done)
 6. Push notifications, per-item preferences and the daily summary
 7. Grocery list import
 
