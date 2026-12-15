@@ -40,8 +40,10 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:integration": "node --test \"supabase/tests/*.test.mjs\"",
+    "test:functions": "node --test \"supabase/functions/**/*.test.ts\"",
     "db:start": "supabase start",
-    "db:stop": "supabase stop"
+    "db:stop": "supabase stop",
+    "functions:serve": "supabase functions serve --env-file supabase/functions/.env.test"
   },
   "private": true,
   "jest": {

@@ -77,6 +77,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"item_notifications": {
+                  Row: {
+                    "item_id": string,"member_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "item_id": string,"member_id": string
+                  }
+                  Update: {
+                    "item_id"?: string,"member_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "item_notifications_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_notifications_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"items": {
                   Row: {
                     "category_id": string,"household_id": string,"id": string,"in_stock": boolean | null,"low_threshold": number | null,"marked_low": boolean,"name": string,"quantity": number | null,"tracking_type": Database["public"]['Enums']["tracking_type"],"updated_at": string,"updated_by": string | null
@@ -123,6 +149,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"push_tokens": {
+                  Row: {
+                    "token": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "token": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "token"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"summary_settings": {
+                  Row: {
+                    "enabled": boolean,"last_sent_on": string | null,"member_id": string,"send_at": string,"time_zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enabled"?: boolean,"last_sent_on"?: string | null,"member_id": string,"send_at"?: string,"time_zone": string
+                  }
+                  Update: {
+                    "enabled"?: boolean,"last_sent_on"?: string | null,"member_id"?: string,"send_at"?: string,"time_zone"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "summary_settings_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -131,6 +191,16 @@ isOneToOne: false
           Functions: {
             "adjust_quantity":
 { Args: { "delta": number,"target_item": string }; Returns: number
+                           },
+"claim_due_summaries":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "household_id": string,"household_name": string,"low_items": (string)[],"out_items": (string)[],"user_id": string
+            }[]
+                           },
+"claim_notifications":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "household_id": string,"household_name": string,"item_name": string,"status": string,"user_id": string
+            }[]
                            },
 "create_household":
 { Args: { "household_name": string,"member_display_name": string }; Returns: string
@@ -160,6 +230,9 @@ isOneToOne: false
 "leave_household":
 { Args: { "target_household": string }; Returns: undefined
                            },
+"register_push_token":
+{ Args: { "push_token": string }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "target_member": string }; Returns: undefined
                            },
@@ -171,6 +244,9 @@ isOneToOne: false
                            },
 "transfer_ownership":
 { Args: { "target_member": string }; Returns: undefined
+                           },
+"unregister_push_token":
+{ Args: { "push_token": string }; Returns: undefined
                            },
 "update_display_name":
 { Args: { "new_name": string,"target_household": string }; Returns: undefined

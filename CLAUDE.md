@@ -25,7 +25,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Auth: emailed 6-digit code.
 - Invites: single-use and expire after 7 days. The owner picks the invitee's role. Each invite has a code and a tappable link; the link needs a small hosted website (`EXPO_PUBLIC_INVITE_BASE_URL`), which is still to be decided.
 - Roles: owner has full permissions; editor can change items, categories and stock, and import lists; viewer is read-only. All roles manage their own notifications. Each household has exactly one owner, who can't leave: they must transfer ownership first, or delete the household.
-- Notifications: per-item opt-in, off by default, fired only when an item's status changes and never to the member who made the change. Each member can also turn on a daily household summary at a time they pick, sent only if something is low or out.
+- Notifications: per-item opt-in, off by default, fired only when an item's status changes and never to the member who made the change. Each member can also turn on a daily household summary at a time they pick, sent only if something is low or out. An item notifies when it becomes low or out (including low to out), not when restocked. Changes queued within about 30 seconds go to each member as one combined notification. Summary times are in 15-minute steps, in the member's own time zone. A member manages all of this on one Notifications screen per household, opened from the household screen. Server-side sending is built and tested first; the development build and push credentials come later as their own step.
 - Items: status (out, low, OK) is derived, not stored. Out means a counter at 0 or a yes/no set to no. A counter is low at or below its threshold. Any item can be set to low explicitly by a user, and that flag clears on restock. Owners and editors can also clear it by hand.
 - Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought, in a field that starts empty). It opens from a button on the household screen and groups items by category, out before low.
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
@@ -38,7 +38,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 3. Categories and items (done)
 4. Counters, toggles and live sync (done)
 5. Low and out status, grocery list (done)
-6. Push notifications, per-item preferences and the daily summary
+6. Push notifications, per-item preferences and the daily summary (server and settings screen done; phone registration, development build and push credentials still to do)
 7. Grocery list import
 
 ## Working notes for Claude

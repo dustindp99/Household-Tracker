@@ -47,3 +47,11 @@ export async function signedInClient() {
   assert.equal(error, null);
   return { client, user: data.user };
 }
+
+// Calls an Edge Function the way the scheduled job does, as the service role.
+export function callFunction(name, key = local.SERVICE_ROLE_KEY) {
+  return fetch(`${local.API_URL}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}` },
+  });
+}

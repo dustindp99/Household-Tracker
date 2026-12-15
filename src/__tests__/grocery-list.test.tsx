@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import GroceryListScreen from '@/app/household/[id]/grocery';
 import { listMembers } from '@/lib/households';
@@ -93,7 +93,7 @@ it('restocks a yes/no item in one tap', async () => {
   await renderAs('editor');
   await act(async () => fireEvent.press(screen.getByLabelText('Bought Soap')));
   expect(setInStock).toHaveBeenCalledWith('i4', true);
-  expect(screen.queryByText('Soap')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Soap')).toBeNull());
   await finishSaving();
 });
 
@@ -109,7 +109,7 @@ it('asks how many of a counter were bought, starting empty', async () => {
   await fireEvent.changeText(field, '12');
   await act(async () => fireEvent.press(screen.getByText('Add to stock')));
   expect(adjustQuantity).toHaveBeenCalledWith('i2', 12);
-  expect(screen.queryByText('Milk')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Milk')).toBeNull());
   await finishSaving();
 });
 
@@ -119,7 +119,7 @@ it('keeps a counter on the list if what was bought still leaves it low', async (
   await fireEvent.press(screen.getByLabelText('Bought Milk'));
   await fireEvent.changeText(screen.getByLabelText('How many bought'), '1');
   await act(async () => fireEvent.press(screen.getByText('Add to stock')));
-  expect(screen.queryByText('Milk')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Milk')).toBeNull());
   await fireEvent.press(screen.getByLabelText('Bought Butter'));
   await fireEvent.changeText(screen.getByLabelText('How many bought'), '1');
   await act(async () => fireEvent.press(screen.getByText('Add to stock')));

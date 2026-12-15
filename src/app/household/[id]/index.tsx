@@ -87,10 +87,16 @@ export default function InventoryScreen() {
       {offlineBanner}
 
       {categories.data.length > 0 && (
-        <Button
-          title={`Grocery list (${items.data.filter((item) => itemStatus(item) !== 'ok').length})`}
-          onPress={() => router.push({ pathname: '/household/[id]/grocery', params: { id } })}
-        />
+        <View style={styles.actions}>
+          <Button
+            title={`Grocery list (${items.data.filter((item) => itemStatus(item) !== 'ok').length})`}
+            onPress={() => router.push({ pathname: '/household/[id]/grocery', params: { id } })}
+          />
+          <Button
+            title="Notifications"
+            onPress={() => router.push({ pathname: '/household/[id]/notifications', params: { id } })}
+          />
+        </View>
       )}
 
       {categories.data.length === 0 && (
@@ -203,6 +209,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     gap: 24,
     padding: 24,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
   },
   section: {
     gap: 8,
