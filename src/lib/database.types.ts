@@ -129,7 +129,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_household":
+            "adjust_quantity":
+{ Args: { "delta": number,"target_item": string }; Returns: number
+                           },
+"create_household":
 { Args: { "household_name": string,"member_display_name": string }; Returns: string
                            },
 "create_invite":

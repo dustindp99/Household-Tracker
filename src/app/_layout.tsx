@@ -1,24 +1,42 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { type PropsWithChildren, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
 
-const queryClient = new QueryClient();
+// Each signed-in user gets a fresh cache, and the saved copy is tagged with their ID, so one
+// person's data is never shown to the next person who signs in on this phone.
+function UserQueryProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
+  const [queryClient] = useState(createQueryClient);
+  return (
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster: userId }}
+    >
+      {children}
+    </PersistQueryClientProvider>
+  );
+}
 
 function RootNavigator() {
   const { session, isLoading } = useAuth();
-  const userId = session?.user.id;
-
-  // One user's cached data must never be shown to the next person to sign in on this phone.
-  useEffect(() => {
-    queryClient.clear();
-  }, [userId]);
 
   if (isLoading) {
     return null;
   }
+
+  const userId = session?.user.id ?? 'signed-out';
+  return (
+    <UserQueryProvider key={userId} userId={userId}>
+      <Screens />
+    </UserQueryProvider>
+  );
+}
+
+function Screens() {
+  const { session } = useAuth();
 
   return (
     <Stack>
@@ -41,11 +59,9 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RootNavigator />
-        <StatusBar style="auto" />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <RootNavigator />
+      <StatusBar style="auto" />
+    </AuthProvider>
   );
 }

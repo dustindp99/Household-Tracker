@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 
 import { createClient } from '@supabase/supabase-js';
 
 const MAILPIT_URL = 'http://127.0.0.1:54324';
 
+// Always the local stack, whatever .env.local points at, so tests never create users on hosted.
+const local = JSON.parse(
+  execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+);
+
 export function newClient() {
-  return createClient(
-    process.env.EXPO_PUBLIC_SUPABASE_URL,
-    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return createClient(local.API_URL, local.PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export function uniqueEmail() {

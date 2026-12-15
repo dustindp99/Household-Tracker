@@ -24,7 +24,7 @@ Run `npm run db:stop` when you're done. Your local data is kept.
 ```sh
 npm run typecheck
 npm test                       # unit and component tests
-npm run test:integration       # real flows against local Supabase (needs db:start)
+npm run test:integration       # real flows, always against local Supabase (needs db:start)
 npx supabase test db           # database permission tests (needs db:start)
 ```
 

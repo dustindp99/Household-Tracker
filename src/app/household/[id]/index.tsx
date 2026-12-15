@@ -1,11 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { Stepper } from '@/components/Stepper';
 import { errorMessage, getHousehold, listMembers } from '@/lib/households';
 import { canEditItems, formatStock, listCategories, listItems } from '@/lib/items';
+import { useHouseholdSync } from '@/lib/useHouseholdSync';
+import { useIsOnline } from '@/lib/useIsOnline';
+import { useStockChange } from '@/lib/useStock';
 
 export default function InventoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,6 +23,10 @@ export default function InventoryScreen() {
     queryFn: () => listCategories(id),
   });
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
+  const stock = useStockChange(id);
+  const isOnline = useIsOnline();
+
+  useHouseholdSync(id);
 
   useFocusEffect(
     useCallback(() => {
@@ -27,8 +35,14 @@ export default function InventoryScreen() {
   );
 
   const me = members.data?.find((member) => member.user_id === session?.user.id);
-  const canEdit = canEditItems(me?.role);
+  const canEdit = canEditItems(me?.role) && isOnline;
   const failure = household.error ?? members.error ?? categories.error ?? items.error;
+
+  const offlineBanner = !isOnline && (
+    <Text style={styles.banner} accessibilityRole="alert">
+      You're offline. Showing saved data; changes are turned off until you reconnect.
+    </Text>
+  );
 
   const header = (
     <Stack.Screen
@@ -46,6 +60,7 @@ export default function InventoryScreen() {
     return (
       <View style={styles.container}>
         {header}
+        {offlineBanner}
         {failure && <Text style={styles.body}>{errorMessage(failure)}</Text>}
       </View>
     );
@@ -62,10 +77,11 @@ export default function InventoryScreen() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       {header}
+      {offlineBanner}
 
       {categories.data.length === 0 && (
         <Text style={styles.body}>
-          {canEdit
+          {canEditItems(me.role)
             ? 'Add a category, such as Kitchen or Bathroom, to start tracking items.'
             : 'Nothing has been added to this household yet.'}
         </Text>
@@ -92,29 +108,45 @@ export default function InventoryScreen() {
 
             {categoryItems.length === 0 && <Text style={styles.hint}>No items yet.</Text>}
 
-            {categoryItems.map((item) => {
-              const row = (
-                <>
-                  <Text style={styles.body}>{item.name}</Text>
+            {categoryItems.map((item) => (
+              <View key={item.id} style={styles.row}>
+                {canEdit ? (
+                  <Link
+                    href={{ pathname: '/household/[id]/item', params: { id, itemId: item.id } }}
+                    asChild
+                  >
+                    <Pressable
+                      style={styles.name}
+                      accessibilityRole="button"
+                      accessibilityHint="Edit this item"
+                    >
+                      <Text style={styles.body}>{item.name}</Text>
+                    </Pressable>
+                  </Link>
+                ) : (
+                  <Text style={[styles.body, styles.name]}>{item.name}</Text>
+                )}
+
+                {!canEdit ? (
                   <Text style={styles.stock}>{formatStock(item)}</Text>
-                </>
-              );
-              return canEdit ? (
-                <Link
-                  key={item.id}
-                  href={{ pathname: '/household/[id]/item', params: { id, itemId: item.id } }}
-                  asChild
-                >
-                  <Pressable style={styles.row} accessibilityRole="button">
-                    {row}
-                  </Pressable>
-                </Link>
-              ) : (
-                <View key={item.id} style={styles.row}>
-                  {row}
-                </View>
-              );
-            })}
+                ) : item.tracking_type === 'counter' ? (
+                  <Stepper
+                    name={item.name}
+                    value={item.quantity ?? 0}
+                    onChange={(delta) => stock.adjust(item, delta)}
+                  />
+                ) : (
+                  <View style={styles.toggle}>
+                    <Text style={styles.stock}>{formatStock(item)}</Text>
+                    <Switch
+                      value={!!item.in_stock}
+                      onValueChange={(inStock) => stock.setInStock(item, inStock)}
+                      accessibilityLabel={`Have ${item.name}`}
+                    />
+                  </View>
+                )}
+              </View>
+            ))}
 
             {canEdit && (
               <Button
@@ -174,12 +206,28 @@ const styles = StyleSheet.create({
     color: '#555',
   },
   row: {
+    alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: '#ccc',
     flexDirection: 'row',
     gap: 12,
-    justifyContent: 'space-between',
+    minHeight: 56,
+  },
+  name: {
+    flex: 1,
     paddingVertical: 12,
+  },
+  toggle: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  banner: {
+    backgroundColor: '#fff4ce',
+    borderRadius: 8,
+    color: '#5c4400',
+    fontSize: 14,
+    padding: 12,
   },
   stock: {
     fontSize: 16,

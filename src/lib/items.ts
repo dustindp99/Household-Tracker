@@ -108,3 +108,19 @@ export async function deleteItem(id: string) {
   if (error) throw error;
   requireChange(data);
 }
+
+export async function adjustQuantity(id: string, delta: number) {
+  const { data, error } = await supabase.rpc('adjust_quantity', { target_item: id, delta });
+  if (error) throw error;
+  return data;
+}
+
+export async function setInStock(id: string, inStock: boolean) {
+  const { data, error } = await supabase
+    .from('items')
+    .update({ in_stock: inStock })
+    .eq('id', id)
+    .select('id');
+  if (error) throw error;
+  requireChange(data);
+}

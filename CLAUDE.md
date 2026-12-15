@@ -29,13 +29,14 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Items: status (out, low, OK) is derived, not stored. Any item can be set to low explicitly by a user, and that flag clears on restock.
 - Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought).
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
-- Offline: cached data is viewable, but changes need a connection.
+- Offline: cached data is saved on the phone and viewable, but changes need a connection.
+- Live sync: database triggers announce changes on a private Realtime channel per household (`household:<id>`). Messages carry only the table and row ID, and the app refetches through row-level security.
 
 ## Build order
 1. Expo and Supabase projects, email sign-in (done)
 2. Create or join a household, with roles and row-level security tests (done)
 3. Categories and items (done)
-4. Counters, toggles and live sync
+4. Counters, toggles and live sync (done)
 5. Low and out status, grocery list
 6. Push notifications, per-item preferences and the daily summary
 7. Grocery list import

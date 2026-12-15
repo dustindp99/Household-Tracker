@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import InventoryScreen from '@/app/household/[id]';
 import { getHousehold, listMembers } from '@/lib/households';
-import { listCategories, listItems } from '@/lib/items';
+import { adjustQuantity, listCategories, listItems, setInStock } from '@/lib/items';
+
+let mockIsOnline = true;
 
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -22,13 +24,24 @@ jest.mock('@/lib/households', () => ({
 }));
 jest.mock('@/lib/items', () => ({
   ...jest.requireActual('@/lib/items'),
+  adjustQuantity: jest.fn(),
   listCategories: jest.fn(),
   listItems: jest.fn(),
+  setInStock: jest.fn(),
 }));
+jest.mock('@/lib/useHouseholdSync', () => ({ useHouseholdSync: jest.fn() }));
+jest.mock('@/lib/useIsOnline', () => ({ useIsOnline: () => mockIsOnline }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockIsOnline = true;
+});
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 function testClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
 }
 
 async function renderAs(
@@ -51,7 +64,7 @@ async function renderAs(
   return client;
 }
 
-it('groups items under their categories and shows their stock', async () => {
+it('groups items under their categories and shows their stock to a viewer', async () => {
   await renderAs('viewer');
   expect(await screen.findByText('Kitchen')).toBeTruthy();
   expect(screen.getByText('Eggs')).toBeTruthy();
@@ -106,4 +119,61 @@ it('shows an error when there is nothing to show', async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByText('Something went wrong.')).toBeTruthy();
+});
+
+it('adds and uses stock, showing the change before it saves', async () => {
+  let finishSaving = () => {};
+  (adjustQuantity as jest.Mock).mockReturnValue(new Promise<void>((resolve) => (finishSaving = resolve)));
+  await renderAs('editor');
+  await fireEvent.press(await screen.findByLabelText('Add one Eggs'));
+  expect(adjustQuantity).toHaveBeenCalledWith('i1', 1);
+  expect(await screen.findByLabelText('Eggs: 7')).toBeTruthy();
+  await act(async () => finishSaving());
+
+  await fireEvent.press(screen.getByLabelText('Use one Eggs'));
+  expect(adjustQuantity).toHaveBeenLastCalledWith('i1', -1);
+});
+
+it('puts the count back if saving fails', async () => {
+  (adjustQuantity as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+  await renderAs('editor');
+  (listItems as jest.Mock).mockClear();
+  await fireEvent.press(await screen.findByLabelText('Add one Eggs'));
+  expect(await screen.findByLabelText('Eggs: 6')).toBeTruthy();
+  expect(listItems).toHaveBeenCalled();
+});
+
+it('cannot go below zero', async () => {
+  (listItems as jest.Mock).mockResolvedValue([
+    { id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 0, in_stock: null },
+  ]);
+  (getHousehold as jest.Mock).mockResolvedValue({ id: 'h1', name: 'Home' });
+  (listMembers as jest.Mock).mockResolvedValue([{ user_id: 'me', role: 'editor' }]);
+  (listCategories as jest.Mock).mockResolvedValue([{ id: 'c1', name: 'Kitchen' }]);
+  await render(
+    <QueryClientProvider client={testClient()}>
+      <InventoryScreen />
+    </QueryClientProvider>,
+  );
+  await fireEvent.press(await screen.findByLabelText('Use one Eggs'));
+  expect(adjustQuantity).not.toHaveBeenCalled();
+});
+
+it('toggles a yes/no item', async () => {
+  let finishSaving = () => {};
+  (setInStock as jest.Mock).mockReturnValue(new Promise<void>((resolve) => (finishSaving = resolve)));
+  await renderAs('editor');
+  await fireEvent(await screen.findByLabelText('Have Dish soap'), 'valueChange', true);
+  expect(setInStock).toHaveBeenCalledWith('i2', true);
+  expect(await screen.findByText('Yes')).toBeTruthy();
+  await act(async () => finishSaving());
+});
+
+it('turns off changes while offline but keeps showing stock', async () => {
+  mockIsOnline = false;
+  await renderAs('editor');
+  expect(await screen.findByText('6')).toBeTruthy();
+  expect(screen.getByText(/You're offline/)).toBeTruthy();
+  expect(screen.queryByLabelText('Add one Eggs')).toBeNull();
+  expect(screen.queryByText('Add category')).toBeNull();
 });
