@@ -2,6 +2,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { type PropsWithChildren, useEffect, useState } from 'react';
 
@@ -11,6 +12,8 @@ import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
 import { colors, fontFiles, fonts } from '@/ui/theme';
 
 showNotificationsInForeground();
+// The splash screen stays up until the fonts and the saved sign-in have loaded.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const screenOptions = {
   headerStyle: { backgroundColor: colors.background },
@@ -40,7 +43,13 @@ function RootNavigator() {
   // If the fonts fail to load the app still opens, in the system font.
   const [fontsLoaded, fontError] = useFonts(fontFiles);
 
-  if (isLoading || (!fontsLoaded && !fontError)) {
+  const isReady = !isLoading && (fontsLoaded || !!fontError);
+
+  useEffect(() => {
+    if (isReady) SplashScreen.hideAsync().catch(() => {});
+  }, [isReady]);
+
+  if (!isReady) {
     return null;
   }
 

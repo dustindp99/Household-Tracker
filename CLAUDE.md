@@ -32,7 +32,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
 - Offline: cached data is saved on the phone and viewable, but changes need a connection.
 - Live sync: database triggers announce changes on a private Realtime channel per household (`household:<id>`). Messages carry only the table and row ID, and the app refetches through row-level security.
-- Look: "Quiet Nordic". Warm off-white background, white list groups with hairline dividers, one deep teal accent, a small wood-toned house mark, the Manrope font and Feather icons. Out and low always show the word, not just a colour. Colours, fonts and shared pieces (buttons, fields, list groups, banners) live in `src/ui/`; screens use those rather than their own colours.
+- Look: "Quiet Nordic". Warm off-white background, white list groups with hairline dividers, one deep teal accent, a small wood-toned house mark, the Manrope font and Feather icons. Out and low always show the word, not just a colour. Colours, fonts and shared pieces (buttons, fields, list groups, banners) live in `src/ui/`; screens use those rather than their own colours. App icon: "Chimney House" (the walls and floor beam make an H, the chimney a T), drawn by `scripts/make-icons.py`.
 
 ## Build order
 1. Expo and Supabase projects, email sign-in (done)
