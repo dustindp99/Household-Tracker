@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { errorMessage, joinHousehold } from '@/lib/households';
 import { isValidInviteCode, normalizeInviteCode } from '@/lib/validation';
+import { Button, ErrorText, Field, Screen } from '@/ui/components';
 
 export function JoinForm({ initialCode = '' }: { initialCode?: string }) {
   const queryClient = useQueryClient();
@@ -27,21 +27,18 @@ export function JoinForm({ initialCode = '' }: { initialCode?: string }) {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Invite code</Text>
-      <TextInput
-        style={styles.input}
+    <Screen keyboardShouldPersistTaps="handled">
+      <Field
+        label="Invite code"
         value={code}
         onChangeText={(text) => setCode(normalizeInviteCode(text))}
         placeholder="K7M2QXAB"
-        accessibilityLabel="Invite code"
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={8}
       />
-      <Text style={styles.label}>Your name in this household</Text>
-      <TextInput
-        style={styles.input}
+      <Field
+        label="Your name in this household"
         value={displayName}
         onChangeText={setDisplayName}
         placeholder="Sam"
@@ -54,35 +51,7 @@ export function JoinForm({ initialCode = '' }: { initialCode?: string }) {
         onPress={join}
         disabled={isBusy || !isValidInviteCode(code) || !displayName.trim()}
       />
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
-    </View>
+      {error && <ErrorText>{error}</ErrorText>}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    gap: 12,
-    padding: 24,
-  },
-  label: {
-    fontSize: 14,
-    color: '#555',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
-  },
-});

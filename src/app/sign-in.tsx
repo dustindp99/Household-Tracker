@@ -1,15 +1,10 @@
 import { useState } from 'react';
-import {
-  Button,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { CODE_LENGTH, isValidCode, isValidEmail, normalizeEmail } from '@/lib/validation';
+import { Button, ErrorText, HouseMark, Input } from '@/ui/components';
+import { colors, type } from '@/ui/theme';
 
 export default function SignInScreen() {
   const [email, setEmail] = useState('');
@@ -56,13 +51,15 @@ export default function SignInScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Text style={styles.title}>Household Tracker</Text>
+      <View style={styles.brand}>
+        <HouseMark size={56} />
+        <Text style={type.title}>Household Tracker</Text>
+      </View>
 
       {sentTo === null ? (
         <>
-          <Text style={styles.body}>Enter your email and we'll send you a sign-in code.</Text>
-          <TextInput
-            style={styles.input}
+          <Text style={[type.body, styles.muted]}>Enter your email and we'll send you a sign-in code.</Text>
+          <Input
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
@@ -81,9 +78,10 @@ export default function SignInScreen() {
         </>
       ) : (
         <>
-          <Text style={styles.body}>Enter the {CODE_LENGTH}-digit code sent to {sentTo}.</Text>
-          <TextInput
-            style={styles.input}
+          <Text style={[type.body, styles.muted]}>
+            Enter the {CODE_LENGTH}-digit code sent to {sentTo}.
+          </Text>
+          <Input
             value={code}
             onChangeText={setCode}
             placeholder="123456"
@@ -98,16 +96,14 @@ export default function SignInScreen() {
             onPress={() => verifyCode(sentTo)}
             disabled={isBusy || !isValidCode(code)}
           />
-          <Button title="Resend code" onPress={() => sendCode(sentTo)} disabled={isBusy} />
-          <Button title="Use a different email" onPress={useDifferentEmail} disabled={isBusy} />
+          <View style={styles.links}>
+            <Button variant="text" title="Resend code" onPress={() => sendCode(sentTo)} disabled={isBusy} />
+            <Button variant="text" title="Use a different email" onPress={useDifferentEmail} disabled={isBusy} />
+          </View>
         </>
       )}
 
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </KeyboardAvoidingView>
   );
 }
@@ -115,28 +111,21 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     justifyContent: 'center',
-    gap: 12,
+    gap: 14,
     padding: 24,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '600',
+  brand: {
+    gap: 16,
+    marginBottom: 8,
   },
-  body: {
-    fontSize: 16,
-    color: '#555',
+  muted: {
+    color: colors.muted,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
 });

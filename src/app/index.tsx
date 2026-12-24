@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { errorMessage, listMyHouseholds } from '@/lib/households';
 import { supabase } from '@/lib/supabase';
+import { Button, Group, HouseMark, Icon, Screen } from '@/ui/components';
+import { colors, type } from '@/ui/theme';
 
 export default function HomeScreen() {
   const { session } = useAuth();
@@ -35,78 +37,77 @@ export default function HomeScreen() {
   }
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      {households.isError && <Text style={styles.body}>{errorMessage(households.error)}</Text>}
+    <Screen>
+      {households.isError && <Text style={type.body}>{errorMessage(households.error)}</Text>}
 
       {households.data?.length === 0 && (
-        <Text style={styles.body}>
+        <Text style={type.body}>
           You're not in a household yet. Create one, or join with an invite code.
         </Text>
       )}
 
-      {households.data?.map(({ household, role }) => (
-        <Link key={household.id} href={`/household/${household.id}`} asChild>
-          <Pressable style={styles.card} accessibilityRole="button">
-            <Text style={styles.cardTitle}>{household.name}</Text>
-            <Text style={styles.cardRole}>{role}</Text>
-          </Pressable>
-        </Link>
-      ))}
+      {!!households.data?.length && (
+        <Group>
+          {households.data.map(({ household, role }) => (
+            <Link key={household.id} href={`/household/${household.id}`} asChild>
+              <Pressable
+                style={({ pressed }) => [styles.household, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <HouseMark size={36} />
+                <View style={styles.householdText}>
+                  <Text style={type.strong}>{household.name}</Text>
+                  <Text style={[type.small, styles.role]}>{role}</Text>
+                </View>
+                <Icon name="chevron-right" size={20} color={colors.faint} />
+              </Pressable>
+            </Link>
+          ))}
+        </Group>
+      )}
 
       <View style={styles.actions}>
-        <Button title="Create a household" onPress={() => router.push('/household/new')} />
-        <Button title="Join with a code" onPress={() => router.push('/join')} />
+        <Button icon="plus" title="Create a household" onPress={() => router.push('/household/new')} />
+        <Button
+          variant="secondary"
+          icon="user-plus"
+          title="Join with a code"
+          onPress={() => router.push('/join')}
+        />
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.email}>{session?.user.email}</Text>
-        <Button title="Sign out" onPress={signOut} disabled={isSigningOut} />
+        <Text style={type.hint}>{session?.user.email}</Text>
+        <Button variant="text" title="Sign out" onPress={signOut} disabled={isSigningOut} />
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  container: {
-    flexGrow: 1,
+  household: {
+    alignItems: 'center',
+    flexDirection: 'row',
     gap: 12,
-    padding: 24,
+    minHeight: 68,
+    paddingRight: 16,
   },
-  body: {
-    fontSize: 16,
-    color: '#555',
+  pressed: {
+    backgroundColor: colors.pressed,
   },
-  card: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    gap: 2,
-    padding: 16,
+  householdText: {
+    flex: 1,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  cardRole: {
-    fontSize: 14,
-    color: '#555',
+  role: {
+    textTransform: 'capitalize',
   },
   actions: {
-    gap: 8,
-    marginTop: 12,
+    gap: 10,
+    marginTop: 8,
   },
   footer: {
     alignItems: 'center',
-    gap: 4,
     marginTop: 'auto',
     paddingTop: 24,
-  },
-  email: {
-    fontSize: 14,
-    color: '#555',
   },
 });

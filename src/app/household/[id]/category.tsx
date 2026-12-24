@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Text } from 'react-native';
 
 import { errorMessage } from '@/lib/households';
 import {
@@ -13,6 +13,8 @@ import {
   listItems,
   renameCategory,
 } from '@/lib/items';
+import { Button, ErrorText, Field, MessageScreen, Screen } from '@/ui/components';
+import { type } from '@/ui/theme';
 
 function CategoryForm(props: { householdId: string; category?: Category; itemCount: number }) {
   const { householdId, category, itemCount } = props;
@@ -52,32 +54,27 @@ function CategoryForm(props: { householdId: string; category?: Category; itemCou
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Category name</Text>
-      <TextInput
-        style={styles.input}
+    <Screen keyboardShouldPersistTaps="handled">
+      <Field
+        label="Category name"
         value={name}
         onChangeText={setName}
         placeholder="Kitchen"
-        accessibilityLabel="Category name"
         autoCapitalize="words"
         maxLength={50}
       />
       <Button title="Save" onPress={save} disabled={isBusy || !name.trim()} />
       {category && (
         <Button
+          variant="danger"
+          icon="trash-2"
           title="Delete category"
-          color="#b00020"
           onPress={() => confirmDelete(category)}
           disabled={isBusy}
         />
       )}
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
-    </View>
+      {error && <ErrorText>{error}</ErrorText>}
+    </Screen>
   );
 }
 
@@ -90,42 +87,18 @@ export default function CategoryScreen() {
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
 
   if (categoryId && (categories.isPending || items.isPending)) {
-    return <View style={styles.container} />;
+    return <MessageScreen />;
   }
 
   const category = categories.data?.find((candidate) => candidate.id === categoryId);
   if (categoryId && !category) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.label}>This category no longer exists.</Text>
-      </View>
+      <MessageScreen>
+        <Text style={type.body}>This category no longer exists.</Text>
+      </MessageScreen>
     );
   }
 
   const itemCount = (items.data ?? []).filter((item: Item) => item.category_id === categoryId).length;
   return <CategoryForm householdId={id} category={category} itemCount={itemCount} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    gap: 12,
-    padding: 24,
-  },
-  label: {
-    fontSize: 14,
-    color: '#555',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
-  },
-});

@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { colors, fonts } from '@/ui/theme';
+
 export function ChoiceChips<T extends string>(props: {
   options: { value: T; label: string }[];
   selected: T;
@@ -12,12 +14,12 @@ export function ChoiceChips<T extends string>(props: {
         return (
           <Pressable
             key={option.value}
-            style={[styles.chip, isSelected && styles.selected]}
+            style={({ pressed }) => [styles.chip, isSelected && styles.selected, pressed && !isSelected && styles.pressed]}
             onPress={() => props.onSelect(option.value)}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSelected }}
           >
-            <Text style={isSelected ? styles.selectedText : styles.text}>{option.label}</Text>
+            <Text style={[styles.text, isSelected && styles.selectedText]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -32,22 +34,27 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 16,
   },
   selected: {
-    backgroundColor: '#1a5fb4',
-    borderColor: '#1a5fb4',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  pressed: {
+    backgroundColor: colors.pressed,
   },
   text: {
-    color: '#222',
+    color: colors.text,
+    fontFamily: fonts.semibold,
     fontSize: 14,
   },
   selectedText: {
-    color: '#fff',
-    fontSize: 14,
+    color: '#FFFFFF',
   },
 });

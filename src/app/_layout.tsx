@@ -1,10 +1,21 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type PropsWithChildren, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
+import { colors, fontFiles, fonts } from '@/ui/theme';
+
+const screenOptions = {
+  headerStyle: { backgroundColor: colors.background },
+  headerShadowVisible: false,
+  headerTintColor: colors.accent,
+  headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  headerBackTitleStyle: { fontFamily: fonts.medium },
+  contentStyle: { backgroundColor: colors.background },
+};
 
 // Each signed-in user gets a fresh cache, and the saved copy is tagged with their ID, so one
 // person's data is never shown to the next person who signs in on this phone.
@@ -22,8 +33,10 @@ function UserQueryProvider({ userId, children }: PropsWithChildren<{ userId: str
 
 function RootNavigator() {
   const { session, isLoading } = useAuth();
+  // If the fonts fail to load the app still opens, in the system font.
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
 
-  if (isLoading) {
+  if (isLoading || (!fontsLoaded && !fontError)) {
     return null;
   }
 
@@ -39,7 +52,7 @@ function Screens() {
   const { session } = useAuth();
 
   return (
-    <Stack>
+    <Stack screenOptions={screenOptions}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="index" options={{ title: 'Your households' }} />
         <Stack.Screen name="household/new" options={{ title: 'New household' }} />
@@ -64,7 +77,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <RootNavigator />
-      <StatusBar style="auto" />
+      <StatusBar style="dark" />
     </AuthProvider>
   );
 }

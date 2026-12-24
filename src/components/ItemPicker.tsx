@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Button, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Category, Item } from '@/lib/items';
+import { Button, Input } from '@/ui/components';
+import { colors, gutter, type } from '@/ui/theme';
 
 // Full-screen list of the household's items, filtered as you type, for matching an imported line.
 export function ItemPicker(props: {
@@ -32,13 +34,12 @@ export function ItemPicker(props: {
     <Modal visible={props.visible} animationType="slide" onRequestClose={() => close(props.onCancel)}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title} numberOfLines={2}>
+          <Text style={[type.heading, styles.title]} numberOfLines={2}>
             Which item is “{props.line}”?
           </Text>
-          <Button title="Cancel" onPress={() => close(props.onCancel)} />
+          <Button variant="text" title="Cancel" onPress={() => close(props.onCancel)} />
         </View>
-        <TextInput
-          style={styles.input}
+        <Input
           value={filter}
           onChangeText={setFilter}
           placeholder="Search items"
@@ -46,10 +47,12 @@ export function ItemPicker(props: {
           autoCorrect={false}
         />
         <FlatList
+          style={styles.list}
           data={shown}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text style={styles.hint}>No items match.</Text>}
+          ItemSeparatorComponent={() => <View style={styles.divider} />}
+          ListEmptyComponent={<Text style={[type.hint, styles.empty]}>No items match.</Text>}
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -57,8 +60,8 @@ export function ItemPicker(props: {
               accessibilityRole="button"
               accessibilityLabel={`${item.name} in ${categoryName.get(item.category_id)}`}
             >
-              <Text style={styles.body}>{item.name}</Text>
-              <Text style={styles.hint}>{categoryName.get(item.category_id)}</Text>
+              <Text style={[type.body, styles.name]}>{item.name}</Text>
+              <Text style={type.small}>{categoryName.get(item.category_id)}</Text>
             </Pressable>
           )}
         />
@@ -69,11 +72,11 @@ export function ItemPicker(props: {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     flex: 1,
     gap: 12,
-    padding: 24,
-    paddingTop: 48,
+    paddingHorizontal: gutter,
+    paddingTop: 56,
   },
   header: {
     alignItems: 'center',
@@ -82,33 +85,33 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 18,
-    fontWeight: '600',
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
+  list: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: -gutter,
+    marginTop: 4,
+  },
+  divider: {
+    backgroundColor: colors.divider,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: gutter,
   },
   row: {
     alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ccc',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    minHeight: 52,
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: gutter,
   },
   pressed: {
-    backgroundColor: '#eee',
+    backgroundColor: colors.pressed,
   },
-  body: {
-    flexShrink: 1,
-    fontSize: 16,
+  name: {
+    flex: 1,
   },
-  hint: {
-    color: '#555',
-    fontSize: 14,
+  empty: {
+    padding: gutter,
   },
 });

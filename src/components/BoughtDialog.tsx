@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Button, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { parseCount } from '@/lib/items';
+import { Button, Input } from '@/ui/components';
+import { colors, type } from '@/ui/theme';
 
 // The database accepts at most 1000 per change.
 const MAX_BOUGHT = 1000;
@@ -30,9 +32,8 @@ export function BoughtDialog(props: {
     >
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.title}>How many {props.itemName} did you buy?</Text>
-          <TextInput
-            style={styles.input}
+          <Text style={type.heading}>How many {props.itemName} did you buy?</Text>
+          <Input
             value={text}
             onChangeText={setText}
             accessibilityLabel="How many bought"
@@ -41,11 +42,12 @@ export function BoughtDialog(props: {
             autoFocus
           />
           <View style={styles.actions}>
-            <Button title="Cancel" onPress={() => close(props.onCancel)} />
+            <Button variant="secondary" title="Cancel" onPress={() => close(props.onCancel)} style={styles.action} />
             <Button
               title="Add to stock"
               disabled={!isValid}
               onPress={() => close(() => props.onConfirm(bought!))}
+              style={styles.action}
             />
           </View>
         </View>
@@ -57,32 +59,23 @@ export function BoughtDialog(props: {
 const styles = StyleSheet.create({
   backdrop: {
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.backdrop,
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
   },
   card: {
     alignSelf: 'stretch',
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     gap: 16,
-    padding: 24,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
+    padding: 20,
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     gap: 12,
+  },
+  action: {
+    flex: 1,
   },
 });

@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { createHousehold, errorMessage } from '@/lib/households';
+import { Button, ErrorText, Field, Screen } from '@/ui/components';
 
 export default function NewHouseholdScreen() {
   const queryClient = useQueryClient();
@@ -26,20 +26,17 @@ export default function NewHouseholdScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Household name</Text>
-      <TextInput
-        style={styles.input}
+    <Screen keyboardShouldPersistTaps="handled">
+      <Field
+        label="Household name"
         value={name}
         onChangeText={setName}
         placeholder="Home"
-        accessibilityLabel="Household name"
         autoCapitalize="words"
         maxLength={80}
       />
-      <Text style={styles.label}>Your name in this household</Text>
-      <TextInput
-        style={styles.input}
+      <Field
+        label="Your name in this household"
         value={displayName}
         onChangeText={setDisplayName}
         placeholder="Sam"
@@ -52,35 +49,7 @@ export default function NewHouseholdScreen() {
         onPress={create}
         disabled={isBusy || !name.trim() || !displayName.trim()}
       />
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
-    </View>
+      {error && <ErrorText>{error}</ErrorText>}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    gap: 12,
-    padding: 24,
-  },
-  label: {
-    fontSize: 14,
-    color: '#555',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
-  },
-});

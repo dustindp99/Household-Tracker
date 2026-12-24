@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { ChoiceChips } from '@/components/ChoiceChips';
@@ -19,6 +19,8 @@ import {
   toMinutes,
 } from '@/lib/notifications';
 import { useIsOnline } from '@/lib/useIsOnline';
+import { Banner, Group, Icon, MessageScreen, Row, Screen, SectionHeader, Toggle } from '@/ui/components';
+import { colors, fonts, type } from '@/ui/theme';
 
 const MINUTE_OPTIONS = ['00', '15', '30', '45'].map((value) => ({ value, label: `:${value}` }));
 
@@ -43,55 +45,63 @@ function SummarySection(props: { memberId: string; householdId: string; canChang
 
   return (
     <View style={styles.section}>
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Text style={styles.body}>Daily summary</Text>
-          <Text style={styles.hint}>Only sent if something is low or out.</Text>
-        </View>
-        <Switch
-          value={current.enabled}
-          onValueChange={(enabled) => change({ enabled })}
-          disabled={!props.canChange}
-          accessibilityLabel="Daily summary"
-        />
-      </View>
-
-      {current.enabled && (
-        <>
-          <View style={styles.row}>
-            <Text style={[styles.body, styles.rowText]}>Send at</Text>
-            <Pressable
-              style={styles.stepButton}
-              onPress={() => change({ send_at: fromMinutes(minutes - 60) })}
-              disabled={!props.canChange}
-              accessibilityRole="button"
-              accessibilityLabel="An hour earlier"
-            >
-              <Text style={styles.stepSymbol}>−</Text>
-            </Pressable>
-            <Text style={styles.time} accessibilityLabel={`Summary time: ${formatTime(current.send_at)}`}>
-              {formatTime(current.send_at)}
-            </Text>
-            <Pressable
-              style={styles.stepButton}
-              onPress={() => change({ send_at: fromMinutes(minutes + 60) })}
-              disabled={!props.canChange}
-              accessibilityRole="button"
-              accessibilityLabel="An hour later"
-            >
-              <Text style={styles.stepSymbol}>+</Text>
-            </Pressable>
+      <SectionHeader title="Daily summary" />
+      <Group>
+        <Row>
+          <View style={styles.rowText}>
+            <Text style={type.body}>Daily summary</Text>
+            <Text style={type.hint}>Only sent if something is low or out.</Text>
           </View>
-          <ChoiceChips
-            options={MINUTE_OPTIONS}
-            selected={current.send_at.slice(3, 5)}
-            onSelect={(minute) =>
-              props.canChange && change({ send_at: `${current.send_at.slice(0, 3)}${minute}` })
-            }
+          <Toggle
+            value={current.enabled}
+            onValueChange={(enabled) => change({ enabled })}
+            disabled={!props.canChange}
+            accessibilityLabel="Daily summary"
           />
-          <Text style={styles.hint}>In this phone's time zone ({current.time_zone}).</Text>
-        </>
-      )}
+        </Row>
+
+        {current.enabled && (
+          <Row>
+            <Text style={[type.body, styles.rowText]}>Send at</Text>
+            <View style={styles.stepper}>
+              <Pressable
+                style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                onPress={() => change({ send_at: fromMinutes(minutes - 60) })}
+                disabled={!props.canChange}
+                accessibilityRole="button"
+                accessibilityLabel="An hour earlier"
+              >
+                <Icon name="minus" size={18} />
+              </Pressable>
+              <Text style={styles.time} accessibilityLabel={`Summary time: ${formatTime(current.send_at)}`}>
+                {formatTime(current.send_at)}
+              </Text>
+              <Pressable
+                style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                onPress={() => change({ send_at: fromMinutes(minutes + 60) })}
+                disabled={!props.canChange}
+                accessibilityRole="button"
+                accessibilityLabel="An hour later"
+              >
+                <Icon name="plus" size={18} />
+              </Pressable>
+            </View>
+          </Row>
+        )}
+
+        {current.enabled && (
+          <View style={styles.minutes}>
+            <ChoiceChips
+              options={MINUTE_OPTIONS}
+              selected={current.send_at.slice(3, 5)}
+              onSelect={(minute) =>
+                props.canChange && change({ send_at: `${current.send_at.slice(0, 3)}${minute}` })
+              }
+            />
+            <Text style={type.hint}>In this phone's time zone ({current.time_zone}).</Text>
+          </View>
+        )}
+      </Group>
     </View>
   );
 }
@@ -130,30 +140,26 @@ export default function NotificationsScreen() {
   if (!me || !categories.data || !items.data || !followed.data) {
     const failure = members.error ?? categories.error ?? items.error ?? followed.error;
     return (
-      <View style={styles.container}>
-        {failure && <Text style={styles.body}>{errorMessage(failure)}</Text>}
-      </View>
+      <MessageScreen>{failure && <Text style={type.body}>{errorMessage(failure)}</Text>}</MessageScreen>
     );
   }
 
   const followedIds = new Set(followed.data);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+    <Screen>
       {!isOnline && (
-        <Text style={styles.banner} accessibilityRole="alert">
-          You're offline. Showing saved settings; changes are turned off until you reconnect.
-        </Text>
+        <Banner>You're offline. Showing saved settings; changes are turned off until you reconnect.</Banner>
       )}
 
       <SummarySection memberId={me.id} householdId={id} canChange={isOnline} />
 
-      <View style={styles.section}>
-        <Text style={styles.heading}>Items</Text>
-        <Text style={styles.hint}>
+      <View style={styles.intro}>
+        <Text style={type.heading}>Items</Text>
+        <Text style={type.hint}>
           Tell me when these get low or run out. You won't be told about changes you make yourself.
         </Text>
-        {items.data.length === 0 && <Text style={styles.body}>No items yet.</Text>}
+        {items.data.length === 0 && <Text style={type.body}>No items yet.</Text>}
       </View>
 
       {categories.data.map((category) => {
@@ -161,94 +167,69 @@ export default function NotificationsScreen() {
         if (categoryItems.length === 0) return null;
         return (
           <View key={category.id} style={styles.section}>
-            <Text style={styles.subheading}>{category.name}</Text>
-            {categoryItems.map((item) => (
-              <View key={item.id} style={[styles.row, styles.itemRow]}>
-                <Text style={[styles.body, styles.rowText]}>{item.name}</Text>
-                <Switch
-                  value={followedIds.has(item.id)}
-                  onValueChange={(follow) => toggle.mutate({ itemId: item.id, follow })}
-                  disabled={!isOnline}
-                  accessibilityLabel={`Notify me about ${item.name}`}
-                />
-              </View>
-            ))}
+            <SectionHeader title={category.name} />
+            <Group>
+              {categoryItems.map((item) => (
+                <Row key={item.id}>
+                  <Text style={[type.body, styles.rowText]}>{item.name}</Text>
+                  <Toggle
+                    value={followedIds.has(item.id)}
+                    onValueChange={(follow) => toggle.mutate({ itemId: item.id, follow })}
+                    disabled={!isOnline}
+                    accessibilityLabel={`Notify me about ${item.name}`}
+                  />
+                </Row>
+              ))}
+            </Group>
           </View>
         );
       })}
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#fff',
-    gap: 24,
-    padding: 24,
-  },
   section: {
-    gap: 8,
+    gap: 16,
   },
-  heading: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  subheading: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  body: {
-    flexShrink: 1,
-    fontSize: 16,
-  },
-  hint: {
-    fontSize: 14,
-    color: '#555',
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    minHeight: 48,
-  },
-  itemRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ccc',
+  intro: {
+    gap: 4,
+    marginTop: 8,
   },
   rowText: {
     flex: 1,
     gap: 2,
   },
+  stepper: {
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    height: 44,
+  },
   stepButton: {
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 20,
-    height: 40,
+    borderRadius: 10,
+    height: 44,
     justifyContent: 'center',
-    width: 40,
+    width: 44,
   },
-  stepSymbol: {
-    color: '#1a5fb4',
-    fontSize: 22,
+  pressed: {
+    backgroundColor: colors.pressed,
   },
   time: {
+    color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: 16,
     fontVariant: ['tabular-nums'],
-    fontWeight: '600',
     minWidth: 80,
     textAlign: 'center',
   },
-  banner: {
-    backgroundColor: '#fff4ce',
-    borderRadius: 8,
-    color: '#5c4400',
-    fontSize: 14,
-    padding: 12,
+  minutes: {
+    gap: 10,
+    paddingBottom: 16,
+    paddingRight: 16,
+    paddingTop: 12,
   },
 });

@@ -93,23 +93,23 @@ it('labels items that are out or low', async () => {
   await screen.findByText('Eggs');
   expect(screen.getAllByText('Out')).toHaveLength(1);
   expect(screen.getAllByText('Low')).toHaveLength(1);
-  expect(screen.getByText('Grocery list (2)')).toBeTruthy();
+  expect(screen.getByLabelText('Grocery list, 2 to buy')).toBeTruthy();
   expect(screen.getByText('No items yet.')).toBeTruthy();
 });
 
 it.each(['owner', 'editor'])('lets a %s add and edit', async (role) => {
   await renderAs(role);
   expect(await screen.findByText('Add category')).toBeTruthy();
-  expect(screen.getByText('Add item to Kitchen')).toBeTruthy();
-  expect(screen.getByText('Edit Kitchen')).toBeTruthy();
+  expect(screen.getByLabelText('Add item to Kitchen')).toBeTruthy();
+  expect(screen.getByLabelText('Edit Kitchen')).toBeTruthy();
 });
 
 it('gives a viewer no editing controls', async () => {
   await renderAs('viewer');
   await screen.findByText('Kitchen');
   expect(screen.queryByText('Add category')).toBeNull();
-  expect(screen.queryByText('Add item to Kitchen')).toBeNull();
-  expect(screen.queryByText('Edit Kitchen')).toBeNull();
+  expect(screen.queryByLabelText('Add item to Kitchen')).toBeNull();
+  expect(screen.queryByLabelText('Edit Kitchen')).toBeNull();
 });
 
 it('prompts an editor to add the first category', async () => {

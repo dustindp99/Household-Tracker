@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { ChoiceChips } from '@/components/ChoiceChips';
@@ -20,6 +20,8 @@ import {
 import { canEditItems, type Category, type Item, listCategories, listItems, type TrackingType } from '@/lib/items';
 import { pickTextFile } from '@/lib/textFile';
 import { useIsOnline } from '@/lib/useIsOnline';
+import { Banner, Button, ErrorText, Input, MessageScreen, Screen } from '@/ui/components';
+import { colors, fonts, type } from '@/ui/theme';
 
 const TRACKING_OPTIONS: { value: TrackingType; label: string }[] = [
   { value: 'counter', label: 'Counter' },
@@ -54,9 +56,10 @@ function ReviewRow(props: {
 
   const quantityField = isCounter && (
     <View style={styles.inline}>
-      <Text style={styles.hint}>Bought</Text>
-      <TextInput
-        style={[styles.input, styles.quantity, parseQuantity(line.quantity) === null && styles.invalid]}
+      <Text style={type.label}>Bought</Text>
+      <Input
+        style={styles.quantity}
+        invalid={parseQuantity(line.quantity) === null}
         value={line.quantity}
         onChangeText={(quantity) => onChange({ quantity })}
         keyboardType="number-pad"
@@ -67,29 +70,31 @@ function ReviewRow(props: {
   );
 
   return (
-    <View style={styles.row}>
-      <Text style={styles.lineText}>{line.text}</Text>
+    <View style={styles.card}>
+      <Text style={styles.lineText}>“{line.text}”</Text>
 
       {choice.kind === 'item' && (
         <>
-          <Text style={styles.body}>
+          <Text style={[type.strong, !item && styles.problem]}>
             {item ? `→ ${item.name} · ${categoryName(item.category_id)}` : '→ an item that was deleted'}
           </Text>
           {quantityField}
-          {item?.tracking_type === 'yes_no' && <Text style={styles.hint}>Will be marked as Yes.</Text>}
+          {item?.tracking_type === 'yes_no' && <Text style={type.hint}>Will be marked as Yes.</Text>}
           <View style={styles.inline}>
-            <Button title="Change" onPress={props.onPick} accessibilityLabel={`Change item for ${line.text}`} />
-            <Button title="Skip" onPress={() => setChoice({ kind: 'skip' })} accessibilityLabel={`Skip ${line.text}`} />
+            <Button size="small" variant="secondary" title="Change" onPress={props.onPick} accessibilityLabel={`Change item for ${line.text}`} />
+            <Button size="small" variant="secondary" title="Skip" onPress={() => setChoice({ kind: 'skip' })} accessibilityLabel={`Skip ${line.text}`} />
           </View>
         </>
       )}
 
       {choice.kind === 'skip' && (
         <>
-          <Text style={styles.hint}>Skipped: nothing will change.</Text>
+          <Text style={type.hint}>Skipped: nothing will change.</Text>
           <View style={styles.inline}>
-            <Button title="Choose item" onPress={props.onPick} accessibilityLabel={`Choose item for ${line.text}`} />
+            <Button size="small" variant="secondary" title="Choose item" onPress={props.onPick} accessibilityLabel={`Choose item for ${line.text}`} />
             <Button
+              size="small"
+              variant="secondary"
               title="Add as new"
               disabled={categories.length === 0}
               onPress={() =>
@@ -108,8 +113,8 @@ function ReviewRow(props: {
 
       {choice.kind === 'new' && (
         <>
-          <TextInput
-            style={[styles.input, !choice.name.trim() && styles.invalid]}
+          <Input
+            invalid={!choice.name.trim()}
             value={choice.name}
             onChangeText={(name) => setChoice({ ...choice, name })}
             maxLength={80}
@@ -127,8 +132,8 @@ function ReviewRow(props: {
           />
           {quantityField}
           <View style={styles.inline}>
-            <Button title="Choose item" onPress={props.onPick} accessibilityLabel={`Choose item for ${line.text}`} />
-            <Button title="Skip" onPress={() => setChoice({ kind: 'skip' })} accessibilityLabel={`Skip ${line.text}`} />
+            <Button size="small" variant="secondary" title="Choose item" onPress={props.onPick} accessibilityLabel={`Choose item for ${line.text}`} />
+            <Button size="small" variant="secondary" title="Skip" onPress={() => setChoice({ kind: 'skip' })} accessibilityLabel={`Skip ${line.text}`} />
           </View>
         </>
       )}
@@ -158,18 +163,16 @@ export default function ImportScreen() {
   if (!members.data || !categories.data || !items.data || !aliases.data) {
     const failure = members.error ?? categories.error ?? items.error ?? aliases.error;
     return (
-      <View style={styles.container}>
-        {failure && <Text style={styles.body}>{errorMessage(failure)}</Text>}
-      </View>
+      <MessageScreen>{failure && <Text style={type.body}>{errorMessage(failure)}</Text>}</MessageScreen>
     );
   }
 
   const me = members.data.find((member) => member.user_id === session?.user.id);
   if (!canEditItems(me?.role)) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.body}>Only owners and editors can import lists.</Text>
-      </View>
+      <MessageScreen>
+        <Text style={type.body}>Only owners and editors can import lists.</Text>
+      </MessageScreen>
     );
   }
 
@@ -222,27 +225,23 @@ export default function ImportScreen() {
 
   if (!lines) {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.body}>Paste or type what you bought, one item per line.</Text>
-        <Text style={styles.hint}>Add a number for more than one, like “2 milk” or “eggs x12”.</Text>
-        <TextInput
-          style={[styles.input, styles.listInput]}
+      <Screen keyboardShouldPersistTaps="handled">
+        <View style={styles.intro}>
+          <Text style={type.body}>Paste or type what you bought, one item per line.</Text>
+          <Text style={type.hint}>Add a number for more than one, like “2 milk” or “eggs x12”.</Text>
+        </View>
+        <Input
           value={text}
           onChangeText={setText}
           multiline
-          textAlignVertical="top"
           placeholder={'2 milk\neggs x12\ndish soap'}
           accessibilityLabel="What you bought"
           autoCapitalize="none"
         />
         <Button title="Review" onPress={review} disabled={!text.trim()} />
-        <Button title="Open a text file" onPress={openFile} />
-        {error && (
-          <Text style={styles.error} accessibilityRole="alert">
-            {error}
-          </Text>
-        )}
-      </ScrollView>
+        <Button variant="secondary" icon="file-text" title="Open a text file" onPress={openFile} />
+        {error && <ErrorText>{error}</ErrorText>}
+      </Screen>
     );
   }
 
@@ -250,15 +249,9 @@ export default function ImportScreen() {
   const isValid = toImport.length > 0 && lines.every((line) => isReady(line, itemList));
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      {!isOnline && (
-        <Text style={styles.banner} accessibilityRole="alert">
-          You're offline. Reconnect to restock.
-        </Text>
-      )}
-      <Text style={styles.hint}>
-        Check each line. Items you choose by hand are remembered for next time.
-      </Text>
+    <Screen keyboardShouldPersistTaps="handled">
+      {!isOnline && <Banner>You're offline. Reconnect to restock.</Banner>}
+      <Text style={type.hint}>Check each line. Items you choose by hand are remembered for next time.</Text>
 
       {lines.map((line) => (
         <ReviewRow
@@ -276,12 +269,8 @@ export default function ImportScreen() {
         onPress={() => restock(lines)}
         disabled={!isValid || !isOnline || isBusy}
       />
-      <Button title="Edit the list" onPress={() => setLines(null)} disabled={isBusy} />
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
+      <Button variant="secondary" title="Edit the list" onPress={() => setLines(null)} disabled={isBusy} />
+      {error && <ErrorText>{error}</ErrorText>}
 
       <ItemPicker
         visible={picking !== null}
@@ -294,72 +283,41 @@ export default function ImportScreen() {
           setPicking(null);
         }}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#fff',
+  intro: {
+    gap: 4,
   },
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#fff',
-    gap: 16,
-    padding: 24,
-  },
-  body: {
-    flexShrink: 1,
-    fontSize: 16,
-  },
-  hint: {
-    color: '#555',
-    fontSize: 14,
-  },
-  input: {
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  invalid: {
-    borderColor: '#b00020',
-  },
-  listInput: {
-    minHeight: 200,
-  },
-  quantity: {
-    minWidth: 72,
-    textAlign: 'center',
-  },
-  row: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ccc',
-    gap: 8,
-    paddingTop: 12,
+    gap: 10,
+    padding: 14,
   },
   lineText: {
-    color: '#555',
+    color: colors.muted,
+    fontFamily: fonts.medium,
     fontSize: 14,
     fontStyle: 'italic',
+  },
+  problem: {
+    color: colors.danger,
+  },
+  quantity: {
+    minHeight: 44,
+    minWidth: 72,
+    paddingVertical: 8,
+    textAlign: 'center',
   },
   inline: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-  },
-  banner: {
-    backgroundColor: '#fff4ce',
-    borderRadius: 8,
-    color: '#5c4400',
-    fontSize: 14,
-    padding: 12,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
+    gap: 8,
   },
 });

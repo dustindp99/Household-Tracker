@@ -1,22 +1,25 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/ui/components';
+import { colors, fonts } from '@/ui/theme';
+
 export function Stepper(props: {
   name: string;
   value: number;
   onChange: (delta: number) => void;
 }) {
+  const isEmpty = props.value === 0;
   return (
-    <View style={styles.row}>
+    <View style={styles.pill}>
       <Pressable
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         onPress={() => props.onChange(-1)}
-        disabled={props.value === 0}
+        disabled={isEmpty}
         accessibilityRole="button"
         accessibilityLabel={`Use one ${props.name}`}
-        accessibilityState={{ disabled: props.value === 0 }}
-        hitSlop={4}
+        accessibilityState={{ disabled: isEmpty }}
       >
-        <Text style={[styles.symbol, props.value === 0 && styles.disabled]}>−</Text>
+        <Icon name="minus" size={18} color={isEmpty ? colors.faint : colors.icon} />
       </Pressable>
       <Text style={styles.value} accessibilityLabel={`${props.name}: ${props.value}`}>
         {props.value}
@@ -26,44 +29,38 @@ export function Stepper(props: {
         onPress={() => props.onChange(1)}
         accessibilityRole="button"
         accessibilityLabel={`Add one ${props.name}`}
-        hitSlop={4}
       >
-        <Text style={styles.symbol}>+</Text>
+        <Icon name="plus" size={18} />
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
+  pill: {
     alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: 10,
+    borderWidth: 1,
     flexDirection: 'row',
-    gap: 4,
+    height: 44,
   },
   button: {
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 20,
-    height: 40,
+    borderRadius: 10,
+    height: 44,
     justifyContent: 'center',
-    width: 40,
+    width: 44,
   },
   pressed: {
-    backgroundColor: '#eee',
-  },
-  symbol: {
-    color: '#1a5fb4',
-    fontSize: 22,
-  },
-  disabled: {
-    color: '#bbb',
+    backgroundColor: colors.pressed,
   },
   value: {
+    color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: 16,
     fontVariant: ['tabular-nums'],
-    fontWeight: '600',
-    minWidth: 36,
+    minWidth: 28,
     textAlign: 'center',
   },
 });

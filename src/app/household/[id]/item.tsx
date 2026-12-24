@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { errorMessage } from '@/lib/households';
@@ -17,6 +17,8 @@ import {
   type TrackingType,
   updateItem,
 } from '@/lib/items';
+import { Button, ErrorText, Field, Group, MessageScreen, Row, Screen, Toggle } from '@/ui/components';
+import { type } from '@/ui/theme';
 
 const TRACKING_OPTIONS: { value: TrackingType; label: string }[] = [
   { value: 'counter', label: 'Counter' },
@@ -109,46 +111,44 @@ function ItemForm(props: {
   }
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <Text style={styles.label}>Item name</Text>
-      <TextInput
-        style={styles.input}
+    <Screen keyboardShouldPersistTaps="handled">
+      <Field
+        label="Item name"
         value={name}
         onChangeText={setName}
         placeholder="Eggs"
-        accessibilityLabel="Item name"
         autoCapitalize="sentences"
         maxLength={80}
       />
 
-      <Text style={styles.label}>Category</Text>
-      <ChoiceChips
-        options={categories.map((category) => ({ value: category.id, label: category.name }))}
-        selected={categoryId}
-        onSelect={setCategoryId}
-      />
+      <View style={styles.field}>
+        <Text style={type.label}>Category</Text>
+        <ChoiceChips
+          options={categories.map((category) => ({ value: category.id, label: category.name }))}
+          selected={categoryId}
+          onSelect={setCategoryId}
+        />
+      </View>
 
       {!item && (
-        <>
-          <Text style={styles.label}>How do you want to track it?</Text>
+        <View style={styles.field}>
+          <Text style={type.label}>How do you want to track it?</Text>
           <ChoiceChips options={TRACKING_OPTIONS} selected={trackingType} onSelect={setTrackingType} />
-        </>
+        </View>
       )}
 
       {isCounter ? (
         <>
-          <Text style={styles.label}>How many do you have?</Text>
-          <TextInput
-            style={styles.input}
+          <Field
+            label="How many do you have?"
             value={quantity}
             onChangeText={setQuantity}
             accessibilityLabel="Quantity"
             keyboardType="number-pad"
             maxLength={6}
           />
-          <Text style={styles.label}>Low when at or below (optional)</Text>
-          <TextInput
-            style={styles.input}
+          <Field
+            label="Low when at or below (optional)"
             value={threshold}
             onChangeText={setThreshold}
             placeholder="2"
@@ -158,37 +158,36 @@ function ItemForm(props: {
           />
         </>
       ) : (
-        <>
-          <Text style={styles.label}>Do you have it?</Text>
+        <View style={styles.field}>
+          <Text style={type.label}>Do you have it?</Text>
           <ChoiceChips options={STOCK_OPTIONS} selected={inStock} onSelect={setInStock} />
-        </>
+        </View>
       )}
 
       {!wouldBeOut && (
-        <View style={styles.switchRow}>
-          <View style={styles.switchText}>
-            <Text style={styles.switchLabel}>Running low</Text>
-            <Text style={styles.label}>Puts it on the grocery list until it's restocked.</Text>
-          </View>
-          <Switch value={markedLow} onValueChange={setMarkedLow} accessibilityLabel="Running low" />
-        </View>
+        <Group>
+          <Row>
+            <View style={styles.switchText}>
+              <Text style={type.body}>Running low</Text>
+              <Text style={type.hint}>Puts it on the grocery list until it's restocked.</Text>
+            </View>
+            <Toggle value={markedLow} onValueChange={setMarkedLow} accessibilityLabel="Running low" />
+          </Row>
+        </Group>
       )}
 
       <Button title="Save" onPress={save} disabled={isBusy || !isValid} />
       {item && (
         <Button
+          variant="danger"
+          icon="trash-2"
           title="Delete item"
-          color="#b00020"
           onPress={() => confirmDelete(item)}
           disabled={isBusy}
         />
       )}
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
-    </ScrollView>
+      {error && <ErrorText>{error}</ErrorText>}
+    </Screen>
   );
 }
 
@@ -205,16 +204,16 @@ export default function ItemScreen() {
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
 
   if (categories.isPending || items.isPending) {
-    return <View style={styles.empty} />;
+    return <MessageScreen />;
   }
 
   const item = items.data?.find((candidate) => candidate.id === itemId);
   const initialCategoryId = item?.category_id ?? categoryId;
   if (categories.isError || items.isError || !initialCategoryId || (itemId && !item)) {
     return (
-      <View style={styles.empty}>
-        <Text style={styles.label}>This item couldn't be loaded. It may have been deleted.</Text>
-      </View>
+      <MessageScreen>
+        <Text style={type.body}>This item couldn't be loaded. It may have been deleted.</Text>
+      </MessageScreen>
     );
   }
 
@@ -229,46 +228,11 @@ export default function ItemScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  container: {
-    flexGrow: 1,
-    gap: 12,
-    padding: 24,
-  },
-  empty: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 24,
-  },
-  label: {
-    fontSize: 14,
-    color: '#555',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    fontSize: 16,
-    padding: 12,
-  },
-  switchRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    paddingVertical: 4,
+  field: {
+    gap: 8,
   },
   switchText: {
     flex: 1,
     gap: 2,
-  },
-  switchLabel: {
-    fontSize: 16,
-  },
-  error: {
-    color: '#b00020',
-    fontSize: 14,
   },
 });
