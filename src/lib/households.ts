@@ -15,6 +15,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   owner_cannot_leave: 'Transfer ownership to another member before leaving.',
   cannot_change_owner: "The owner's role can't be changed this way.",
   not_allowed: "You don't have permission to do that, or it no longer exists.",
+  item_not_found: 'An item on this list was deleted while you were reviewing. Nothing was changed. Choose another item for it, or skip it.',
+  invalid_import: 'Something on this list is not valid. Check the quantities and try again.',
+  file_too_large: "That file is too big for a grocery list. Choose a plain text file.",
+  not_a_text_file: "That file isn't plain text. Choose a .txt file, or paste the list instead.",
 };
 
 const ERROR_CODE_MESSAGES: Record<string, string> = {

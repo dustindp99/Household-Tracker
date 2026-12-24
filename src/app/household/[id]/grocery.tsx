@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -52,6 +52,13 @@ export default function GroceryListScreen() {
         <Text style={styles.banner} accessibilityRole="alert">
           You're offline. Showing the saved list; checking items off is turned off until you reconnect.
         </Text>
+      )}
+
+      {canCheckOff && (
+        <Button
+          title="Import what you bought"
+          onPress={() => router.push({ pathname: '/household/[id]/import', params: { id } })}
+        />
       )}
 
       {sections.length === 0 && (

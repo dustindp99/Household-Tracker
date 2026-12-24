@@ -77,6 +77,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"item_aliases": {
+                  Row: {
+                    "alias": string,"household_id": string,"item_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alias": string,"household_id": string,"item_id": string
+                  }
+                  Update: {
+                    "alias"?: string,"household_id"?: string,"item_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "item_aliases_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_aliases_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"item_notifications": {
                   Row: {
                     "item_id": string,"member_id": string
@@ -191,6 +217,9 @@ isOneToOne: true
           Functions: {
             "adjust_quantity":
 { Args: { "delta": number,"target_item": string }; Returns: number
+                           },
+"apply_import":
+{ Args: { "lines": Json,"target_household": string }; Returns: number
                            },
 "claim_due_summaries":
 { Args: Record<PropertyKey, never>; Returns: {

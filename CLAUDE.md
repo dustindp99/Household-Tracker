@@ -28,6 +28,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Notifications: per-item opt-in, off by default, fired only when an item's status changes and never to the member who made the change. Each member can also turn on a daily household summary at a time they pick, sent only if something is low or out. An item notifies when it becomes low or out (including low to out), not when restocked. Changes queued within about 30 seconds go to each member as one combined notification. Summary times are in 15-minute steps, in the member's own time zone. A member manages all of this on one Notifications screen per household, opened from the household screen. Server-side sending is built and tested first; the development build and push credentials come later as their own step.
 - Items: status (out, low, OK) is derived, not stored. Out means a counter at 0 or a yes/no set to no. A counter is low at or below its threshold. Any item can be set to low explicitly by a user, and that flag clears on restock. Owners and editors can also clear it by hand.
 - Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought, in a field that starts empty). It opens from a button on the household screen and groups items by category, out before low.
+- Import: starts from the grocery list screen. Each line's quantity is a number at its start or end ("2 milk", "milk x2", "eggs (12)"), else 1; units like "2 lb" are ignored and count as 1; all editable in review. In review, an unmatched line can be pointed at an existing item, added as a new item, or skipped (the default). When a member picks the item for a line by hand, the household remembers that text as an alias of the item for future imports. An import is applied all at once or not at all.
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
 - Offline: cached data is saved on the phone and viewable, but changes need a connection.
 - Live sync: database triggers announce changes on a private Realtime channel per household (`household:<id>`). Messages carry only the table and row ID, and the app refetches through row-level security.
@@ -39,7 +40,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 4. Counters, toggles and live sync (done)
 5. Low and out status, grocery list (done)
 6. Push notifications, per-item preferences and the daily summary (server and settings screen done; phone registration, development build and push credentials still to do)
-7. Grocery list import
+7. Grocery list import (done)
 
 ## Working notes for Claude
 - Build in small, testable steps.

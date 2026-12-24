@@ -36,7 +36,12 @@ async function householdWithEggs() {
 }
 
 // Resolves with the messages received on a household's channel, once it has joined or failed to.
-async function listen(client, householdId, { isPrivate = true } = {}) {
+// Disconnects when the test ends, pass or fail: an open socket would keep the test run from exiting.
+async function listen(t, client, householdId, { isPrivate = true } = {}) {
+  t.after(async () => {
+    await client.removeAllChannels();
+    client.realtime.disconnect();
+  });
   const messages = [];
   await client.realtime.setAuth();
   const channel = client.channel(`household:${householdId}`, { config: { private: isPrivate } });
@@ -58,35 +63,32 @@ test('simultaneous taps from two members all count', async () => {
   assert.equal(data.quantity, 10);
 });
 
-test('members hear about changes, without the item data in the message', async () => {
+test('members hear about changes, without the item data in the message', async (t) => {
   const { owner, editor, householdId, eggs } = await householdWithEggs();
-  const member = await listen(editor.client, householdId);
+  const member = await listen(t, editor.client, householdId);
   assert.equal(member.status, 'SUBSCRIBED');
 
   await rpc(owner.client, 'adjust_quantity', { target_item: eggs.id, delta: 3 });
-  for (let i = 0; i < 40 && member.messages.length === 0; i++) await wait(100);
+  // Up to 10 seconds: Realtime can be slow while the other test files run alongside.
+  for (let i = 0; i < 100 && member.messages.length === 0; i++) await wait(100);
 
   assert.equal(member.messages.length, 1);
   assert.equal(member.messages[0].event, 'UPDATE');
   assert.deepEqual(member.messages[0].payload, { table: 'items', id: eggs.id });
-  await editor.client.removeAllChannels();
-  editor.client.realtime.disconnect();
 });
 
-test('outsiders cannot listen in, on a private or public channel', async () => {
+test('outsiders cannot listen in, on a private or public channel', async (t) => {
   const { owner, householdId, eggs } = await householdWithEggs();
   const outsider = await signedInClient();
-  const asPrivate = await listen(outsider.client, householdId);
+  const asPrivate = await listen(t, outsider.client, householdId);
   assert.notEqual(asPrivate.status, 'SUBSCRIBED');
   // Same topic, so the private attempt has to go first or the client reuses its channel.
   await outsider.client.removeChannel(asPrivate.channel);
-  const asPublic = await listen(outsider.client, householdId, { isPrivate: false });
+  const asPublic = await listen(t, outsider.client, householdId, { isPrivate: false });
 
   await rpc(owner.client, 'adjust_quantity', { target_item: eggs.id, delta: 1 });
   await wait(2000);
 
   assert.deepEqual(asPrivate.messages, []);
   assert.deepEqual(asPublic.messages, []);
-  await outsider.client.removeAllChannels();
-  outsider.client.realtime.disconnect();
 });

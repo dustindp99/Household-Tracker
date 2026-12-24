@@ -86,6 +86,7 @@ it('lists out and low items by category, out first', async () => {
 it('gives a viewer no way to check items off', async () => {
   await renderAs('viewer');
   expect(screen.queryByText('Bought')).toBeNull();
+  expect(screen.queryByText('Import what you bought')).toBeNull();
 });
 
 it('restocks a yes/no item in one tap', async () => {
