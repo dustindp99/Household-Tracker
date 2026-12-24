@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { ChoiceChips } from '@/components/ChoiceChips';
@@ -18,9 +18,26 @@ import {
   type SummarySettings,
   toMinutes,
 } from '@/lib/notifications';
+import { canUsePush, registerThisPhone } from '@/lib/push';
 import { useIsOnline } from '@/lib/useIsOnline';
 import { Banner, Group, Icon, MessageScreen, Row, Screen, SectionHeader, Toggle } from '@/ui/components';
 import { colors, fonts, type } from '@/ui/theme';
+
+// Called when something is switched on: shows the phone's permission prompt the first time, and
+// explains how to turn notifications back on if they were refused. The choice is saved either way.
+async function askForPush() {
+  const result = await registerThisPhone(true).catch(() => 'unavailable' as const);
+  if (result === 'denied') {
+    Alert.alert(
+      'Notifications are turned off',
+      "To get these, allow notifications for Household Tracker in your phone's settings.",
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open settings', onPress: () => Linking.openSettings() },
+      ],
+    );
+  }
+}
 
 const MINUTE_OPTIONS = ['00', '15', '30', '45'].map((value) => ({ value, label: `:${value}` }));
 
@@ -54,7 +71,10 @@ function SummarySection(props: { memberId: string; householdId: string; canChang
           </View>
           <Toggle
             value={current.enabled}
-            onValueChange={(enabled) => change({ enabled })}
+            onValueChange={(enabled) => {
+              change({ enabled });
+              if (enabled) askForPush();
+            }}
             disabled={!props.canChange}
             accessibilityLabel="Daily summary"
           />
@@ -152,6 +172,12 @@ export default function NotificationsScreen() {
         <Banner>You're offline. Showing saved settings; changes are turned off until you reconnect.</Banner>
       )}
 
+      {!canUsePush() && (
+        <Banner icon="bell-off">
+          This version of the app can't receive notifications. Your choices are still saved.
+        </Banner>
+      )}
+
       <SummarySection memberId={me.id} householdId={id} canChange={isOnline} />
 
       <View style={styles.intro}>
@@ -174,7 +200,10 @@ export default function NotificationsScreen() {
                   <Text style={[type.body, styles.rowText]}>{item.name}</Text>
                   <Toggle
                     value={followedIds.has(item.id)}
-                    onValueChange={(follow) => toggle.mutate({ itemId: item.id, follow })}
+                    onValueChange={(follow) => {
+                      toggle.mutate({ itemId: item.id, follow });
+                      if (follow) askForPush();
+                    }}
                     disabled={!isOnline}
                     accessibilityLabel={`Notify me about ${item.name}`}
                   />

@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { errorMessage, listMyHouseholds } from '@/lib/households';
+import { unregisterThisPhone } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { Button, Group, HouseMark, Icon, Screen } from '@/ui/components';
 import { colors, type } from '@/ui/theme';
@@ -29,6 +30,8 @@ export default function HomeScreen() {
 
   async function signOut() {
     setIsSigningOut(true);
+    // Best effort: if this fails, the next person to sign in here takes over the phone's token anyway.
+    await unregisterThisPhone().catch(() => {});
     const { error } = await supabase.auth.signOut();
     setIsSigningOut(false);
     if (error) {

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import NotificationsScreen from '@/app/household/[id]/notifications';
 import { listMembers } from '@/lib/households';
@@ -10,6 +11,7 @@ import {
   saveSummarySettings,
   setFollowing,
 } from '@/lib/notifications';
+import { canUsePush, registerThisPhone } from '@/lib/push';
 
 let mockIsOnline = true;
 
@@ -34,12 +36,15 @@ jest.mock('@/lib/notifications', () => ({
   saveSummarySettings: jest.fn(),
   setFollowing: jest.fn(),
 }));
+jest.mock('@/lib/push', () => ({ canUsePush: jest.fn(), registerThisPhone: jest.fn() }));
 jest.mock('@/lib/useIsOnline', () => ({ useIsOnline: () => mockIsOnline }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsOnline = true;
+  (canUsePush as jest.Mock).mockReturnValue(true);
+  (registerThisPhone as jest.Mock).mockResolvedValue('granted');
   (listMembers as jest.Mock).mockResolvedValue([{ id: 'm1', user_id: 'me', role: 'viewer' }]);
   (listCategories as jest.Mock).mockResolvedValue([
     { id: 'c1', name: 'Kitchen' },
@@ -132,4 +137,33 @@ it('turns off changes while offline', async () => {
   expect(screen.getByText(/You're offline/)).toBeTruthy();
   expect(screen.getByLabelText('Daily summary').props.disabled).toBe(true);
   expect(screen.getByLabelText('Notify me about Eggs').props.disabled).toBe(true);
+});
+
+it('asks for permission when an item is followed, not when one is unfollowed', async () => {
+  await renderScreen();
+  await act(async () => fireEvent(screen.getByLabelText('Notify me about Milk'), 'valueChange', false));
+  expect(registerThisPhone).not.toHaveBeenCalled();
+  await act(async () => fireEvent(screen.getByLabelText('Notify me about Eggs'), 'valueChange', true));
+  expect(registerThisPhone).toHaveBeenCalledWith(true);
+});
+
+it('asks for permission when the daily summary is turned on', async () => {
+  await renderScreen();
+  await act(async () => fireEvent(screen.getByLabelText('Daily summary'), 'valueChange', true));
+  expect(registerThisPhone).toHaveBeenCalledWith(true);
+});
+
+it('explains how to allow notifications if they were refused, and still saves the choice', async () => {
+  (registerThisPhone as jest.Mock).mockResolvedValue('denied');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+  await act(async () => fireEvent(screen.getByLabelText('Notify me about Eggs'), 'valueChange', true));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('Notifications are turned off', expect.any(String), expect.any(Array)));
+  expect(setFollowing).toHaveBeenCalledWith('m1', 'i1', true);
+});
+
+it('says when this version of the app cannot receive notifications', async () => {
+  (canUsePush as jest.Mock).mockReturnValue(false);
+  await renderScreen();
+  expect(screen.getByText(/can't receive notifications/)).toBeTruthy();
 });

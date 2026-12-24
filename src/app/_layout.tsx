@@ -1,12 +1,16 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type PropsWithChildren, useState } from 'react';
+import { type PropsWithChildren, useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { groceryTarget, registerThisPhone, showNotificationsInForeground } from '@/lib/push';
 import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
 import { colors, fontFiles, fonts } from '@/ui/theme';
+
+showNotificationsInForeground();
 
 const screenOptions = {
   headerStyle: { backgroundColor: colors.background },
@@ -48,28 +52,57 @@ function RootNavigator() {
   );
 }
 
+// Keeps this phone registered for the signed-in user, without asking for permission here: the
+// Notifications screen asks the first time something is switched on.
+function PushRegistration({ userId }: { userId: string }) {
+  useEffect(() => {
+    const register = () => registerThisPhone(false).catch(() => {});
+    register();
+    const subscription = Notifications.addPushTokenListener(register);
+    return () => subscription.remove();
+  }, [userId]);
+  return null;
+}
+
+// Tapping a notification opens that household's grocery list, with the household screen
+// underneath so Back goes there and live sync keeps running.
+function useNotificationTaps(isSignedIn: boolean) {
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const householdId = groceryTarget(response);
+    if (!householdId) return;
+    router.push({ pathname: '/household/[id]', params: { id: householdId } });
+    router.push({ pathname: '/household/[id]/grocery', params: { id: householdId } });
+  }, [response, isSignedIn]);
+}
+
 function Screens() {
   const { session } = useAuth();
+  useNotificationTaps(!!session);
 
   return (
-    <Stack screenOptions={screenOptions}>
-      <Stack.Protected guard={!!session}>
-        <Stack.Screen name="index" options={{ title: 'Your households' }} />
-        <Stack.Screen name="household/new" options={{ title: 'New household' }} />
-        <Stack.Screen name="household/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="household/[id]/settings" options={{ title: 'Household settings' }} />
-        <Stack.Screen name="household/[id]/category" options={{ title: 'Category' }} />
-        <Stack.Screen name="household/[id]/item" options={{ title: 'Item' }} />
-        <Stack.Screen name="household/[id]/grocery" options={{ title: 'Grocery list' }} />
-        <Stack.Screen name="household/[id]/notifications" options={{ title: 'Notifications' }} />
-        <Stack.Screen name="household/[id]/import" options={{ title: 'Import what you bought' }} />
-        <Stack.Screen name="join/index" options={{ title: 'Join a household' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Screen name="join/[code]" options={{ title: 'Join a household' }} />
-    </Stack>
+    <>
+      {session && <PushRegistration userId={session.user.id} />}
+      <Stack screenOptions={screenOptions}>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="index" options={{ title: 'Your households' }} />
+          <Stack.Screen name="household/new" options={{ title: 'New household' }} />
+          <Stack.Screen name="household/[id]/index" options={{ title: '' }} />
+          <Stack.Screen name="household/[id]/settings" options={{ title: 'Household settings' }} />
+          <Stack.Screen name="household/[id]/category" options={{ title: 'Category' }} />
+          <Stack.Screen name="household/[id]/item" options={{ title: 'Item' }} />
+          <Stack.Screen name="household/[id]/grocery" options={{ title: 'Grocery list' }} />
+          <Stack.Screen name="household/[id]/notifications" options={{ title: 'Notifications' }} />
+          <Stack.Screen name="household/[id]/import" options={{ title: 'Import what you bought' }} />
+          <Stack.Screen name="join/index" options={{ title: 'Join a household' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Screen name="join/[code]" options={{ title: 'Join a household' }} />
+      </Stack>
+    </>
   );
 }
 

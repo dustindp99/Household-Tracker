@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase config for push notifications (kept local, like .env.production)
+google-services.json
