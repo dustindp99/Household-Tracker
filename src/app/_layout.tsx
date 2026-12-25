@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type PropsWithChildren, useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
-import { groceryTarget, registerThisPhone, showNotificationsInForeground } from '@/lib/push';
+import { canUsePush, groceryTarget, registerThisPhone, showNotificationsInForeground } from '@/lib/push';
 import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
 import { colors, fontFiles, fonts } from '@/ui/theme';
 
@@ -65,6 +65,8 @@ function RootNavigator() {
 // Notifications screen asks the first time something is switched on.
 function PushRegistration({ userId }: { userId: string }) {
   useEffect(() => {
+    // Expo Go can't do push, and on Android even listening for token changes throws there.
+    if (!canUsePush()) return;
     const register = () => registerThisPhone(false).catch(() => {});
     register();
     const subscription = Notifications.addPushTokenListener(register);
