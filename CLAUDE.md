@@ -41,7 +41,7 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 3. Categories and items (done)
 4. Counters, toggles and live sync (done)
 5. Low and out status, grocery list (done)
-6. Push notifications, per-item preferences and the daily summary (server, settings screen, phone code and credentials done; first development build and an end-to-end test on a phone still to do)
+6. Push notifications, per-item preferences and the daily summary (done; item notifications and the daily summary tested on an Android phone)
 7. Grocery list import (done)
 
 ## Working notes for Claude
