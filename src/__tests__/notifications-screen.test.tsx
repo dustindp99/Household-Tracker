@@ -162,6 +162,17 @@ it('explains how to allow notifications if they were refused, and still saves th
   expect(setFollowing).toHaveBeenCalledWith('m1', 'i1', true);
 });
 
+it('says when this phone could not be set up, and still saves the choice', async () => {
+  (registerThisPhone as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+  await act(async () => fireEvent(screen.getByLabelText('Notify me about Eggs'), 'valueChange', true));
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith("Couldn't set up notifications on this phone", expect.any(String)),
+  );
+  expect(setFollowing).toHaveBeenCalledWith('m1', 'i1', true);
+});
+
 it('says when this version of the app cannot receive notifications', async () => {
   (canUsePush as jest.Mock).mockReturnValue(false);
   await renderScreen();

@@ -111,18 +111,32 @@ describe('registerThisPhone', () => {
 });
 
 describe('unregisterThisPhone', () => {
-  it('removes the token this phone registered, once', async () => {
+  it('removes the token this phone registered', async () => {
     const push = load();
     await push.registerThisPhone(false);
     rpc.mockClear();
+    (Notifications.getExpoPushTokenAsync as jest.Mock).mockClear();
     await push.unregisterThisPhone();
     expect(rpc).toHaveBeenCalledWith('unregister_push_token', { push_token: TOKEN });
-    rpc.mockClear();
+    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+  });
+
+  it('looks the token up again if registering at launch failed', async () => {
+    const push = load();
+    rpc.mockResolvedValueOnce({ error: { message: 'Network request failed' } });
+    await expect(push.registerThisPhone(false)).rejects.toBeTruthy();
     await push.unregisterThisPhone();
+    expect(rpc).toHaveBeenLastCalledWith('unregister_push_token', { push_token: TOKEN });
+  });
+
+  it('does nothing when notifications are not allowed', async () => {
+    permissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    await load().unregisterThisPhone();
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('does nothing if this phone never registered', async () => {
+  it('does nothing where push cannot work', async () => {
+    mockEnvironment = 'storeClient';
     await load().unregisterThisPhone();
     expect(rpc).not.toHaveBeenCalled();
   });

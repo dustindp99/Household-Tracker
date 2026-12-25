@@ -18,6 +18,8 @@ export const colors = {
   faint: '#A9ADB2',
   accent: '#2E6A6C',
   accentPressed: '#1F4F51',
+  // Text and icons on the accent colour.
+  onAccent: '#FFFFFF',
   accentSoft: '#E5EFEE',
   wood: '#C9A27A',
   out: '#A3361F',

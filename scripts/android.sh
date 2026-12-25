@@ -20,7 +20,7 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 # Some networks have broken IPv6; Node and Java then hang trying it.
 export NODE_OPTIONS="${NODE_OPTIONS:-} --dns-result-order=ipv4first"
 # Drop and retry stalled downloads instead of waiting forever.
-export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true \
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djava.net.preferIPv4Stack=true \
   -Dorg.gradle.internal.http.socketTimeout=60000 \
   -Dorg.gradle.internal.http.connectionTimeout=60000 \
   -Dorg.gradle.internal.repository.max.retries=8 \

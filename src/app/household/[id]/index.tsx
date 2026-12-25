@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   countText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.bold,
     fontSize: 12,
   },

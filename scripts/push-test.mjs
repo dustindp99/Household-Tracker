@@ -24,9 +24,13 @@ const admin = createClient(local.API_URL, local.SERVICE_ROLE_KEY, {
 async function registeredPhones() {
   const { data: tokens, error } = await admin.from('push_tokens').select('token, user_id, updated_at');
   if (error) throw error;
-  const { data: users, error: usersError } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  if (usersError) throw usersError;
-  const emails = new Map(users.users.map((user) => [user.id, user.email]));
+  // Looked up one by one, so it works however many test accounts exist.
+  const emails = new Map();
+  for (const userId of new Set(tokens.map((row) => row.user_id))) {
+    const { data, error: userError } = await admin.auth.admin.getUserById(userId);
+    if (userError) throw userError;
+    emails.set(userId, data.user.email);
+  }
   return tokens
     .map((row) => ({ ...row, email: emails.get(row.user_id) ?? '(unknown user)' }))
     .filter((phone) => !TEST_ACCOUNT.test(phone.email));
@@ -63,7 +67,8 @@ if (command === 'send') {
     ),
   });
   const result = await response.json();
-  if (!response.ok) {
+  // Expo can answer 200 with only `errors`, for example when the project's credentials are wrong.
+  if (!response.ok || !Array.isArray(result.data)) {
     console.error(`Expo answered ${response.status}:`, JSON.stringify(result));
     process.exit(1);
   }

@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   selectedText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
   },
 });

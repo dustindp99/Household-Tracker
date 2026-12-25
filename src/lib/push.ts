@@ -53,10 +53,22 @@ export async function registerThisPhone(ask: boolean): Promise<PushResult> {
   return 'granted';
 }
 
+// This phone's token, looked up again if registering at launch didn't get it (for example
+// because the app started offline). Null when push can't work here or isn't allowed.
+async function currentToken(): Promise<string | null> {
+  if (registeredToken) return registeredToken;
+  if (!canUsePush()) return null;
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted) return null;
+  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: projectId() });
+  return token;
+}
+
 // Stops pushes to this phone for the user who is signing out. Must run while still signed in.
 export async function unregisterThisPhone(): Promise<void> {
-  if (!registeredToken) return;
-  const { error } = await supabase.rpc('unregister_push_token', { push_token: registeredToken });
+  const token = await currentToken();
+  if (!token) return;
+  const { error } = await supabase.rpc('unregister_push_token', { push_token: token });
   if (error) throw error;
   registeredToken = null;
 }

@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { Children, type ComponentProps, Fragment, type ReactNode } from 'react';
+import { Children, type ComponentProps, Fragment, isValidElement, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -60,7 +60,7 @@ export function Button(props: {
 }) {
   const variant = props.variant ?? 'primary';
   const textColor = {
-    primary: '#FFFFFF',
+    primary: colors.onAccent,
     secondary: colors.text,
     outline: colors.accent,
     text: colors.accent,
@@ -112,7 +112,8 @@ export function Group(props: { children: ReactNode; style?: StyleProp<ViewStyle>
   return (
     <View style={[styles.group, props.style]}>
       {rows.map((row, index) => (
-        <Fragment key={index}>
+        // Children.toArray keeps each row's own key, so rows stay matched to their items.
+        <Fragment key={isValidElement(row) && row.key != null ? row.key : index}>
           {index > 0 && <View style={styles.divider} />}
           {row}
         </Fragment>
@@ -176,7 +177,7 @@ export function Toggle(props: SwitchProps) {
   return (
     <Switch
       trackColor={{ false: colors.switchOff, true: colors.accent }}
-      thumbColor="#FFFFFF"
+      thumbColor={colors.surface}
       ios_backgroundColor={colors.switchOff}
       {...props}
     />
@@ -205,7 +206,7 @@ export function HouseMark(props: { size?: number }) {
   const size = props.size ?? 44;
   return (
     <View style={[styles.houseMark, { width: size, height: size, borderRadius: size * 0.27 }]}>
-      <Icon name="home" size={size * 0.5} color="#FFFFFF" />
+      <Icon name="home" size={size * 0.5} color={colors.surface} />
     </View>
   );
 }

@@ -26,7 +26,16 @@ import { colors, fonts, type } from '@/ui/theme';
 // Called when something is switched on: shows the phone's permission prompt the first time, and
 // explains how to turn notifications back on if they were refused. The choice is saved either way.
 async function askForPush() {
-  const result = await registerThisPhone(true).catch(() => 'unavailable' as const);
+  let result;
+  try {
+    result = await registerThisPhone(true);
+  } catch (error) {
+    Alert.alert(
+      "Couldn't set up notifications on this phone",
+      `Your choice is saved, but this phone won't get notifications yet. The app tries again each time it opens. (${errorMessage(error)})`,
+    );
+    return;
+  }
   if (result === 'denied') {
     Alert.alert(
       'Notifications are turned off',

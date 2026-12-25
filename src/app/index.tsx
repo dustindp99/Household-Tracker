@@ -5,7 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { errorMessage, listMyHouseholds } from '@/lib/households';
-import { unregisterThisPhone } from '@/lib/push';
+import { registerThisPhone, unregisterThisPhone } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { Button, Group, HouseMark, Icon, Screen } from '@/ui/components';
 import { colors, type } from '@/ui/theme';
@@ -35,6 +35,8 @@ export default function HomeScreen() {
     const { error } = await supabase.auth.signOut();
     setIsSigningOut(false);
     if (error) {
+      // Still signed in, so keep getting this user's notifications.
+      registerThisPhone(false).catch(() => {});
       Alert.alert("Couldn't sign out", error.message);
     }
   }
