@@ -52,7 +52,13 @@
     "test:functions": "node --test \"supabase/functions/**/*.test.ts\"",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "functions:serve": "supabase functions serve --env-file supabase/functions/.env.test"
+    "functions:serve": "supabase functions serve --env-file supabase/functions/.env.test",
+    "functions:serve:live": "supabase functions serve",
+    "android:build": "scripts/android.sh build",
+    "android:install": "scripts/android.sh install",
+    "usb": "scripts/android.sh usb",
+    "push:list": "node --dns-result-order=ipv4first scripts/push-test.mjs",
+    "push:test": "node --dns-result-order=ipv4first scripts/push-test.mjs send"
   },
   "private": true,
   "jest": {
