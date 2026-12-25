@@ -6,13 +6,10 @@ let mockEnvironment = 'bare';
 let mockIsDevice = true;
 let mockProjectId: string | undefined = 'project-1';
 
+jest.mock('expo', () => ({ isRunningInExpoGo: () => mockEnvironment === 'storeClient' }));
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare' },
   default: {
-    get executionEnvironment() {
-      return mockEnvironment;
-    },
     get expoConfig() {
       return { extra: { eas: { projectId: mockProjectId } } };
     },

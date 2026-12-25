@@ -1,4 +1,5 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -19,7 +20,8 @@ export function canUsePush(): boolean {
   return (
     Platform.OS !== 'web' &&
     Device.isDevice &&
-    Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+    // The same check expo-notifications uses before refusing push in Expo Go.
+    !isRunningInExpoGo() &&
     !!projectId()
   );
 }
