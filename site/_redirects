@@ -1,0 +1,2 @@
+# Every invite link shows the same page; join.js reads the code from the address.
+/join/*  /join  200
