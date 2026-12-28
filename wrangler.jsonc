@@ -1,0 +1,17 @@
+// The invite-link website in site/, served as static files by Cloudflare at household.dustshop.dev.
+// `npm run site:dev` previews it locally; `npm run site:deploy` publishes it.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "household-tracker-site",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./site",
+    // Unknown paths get site/404.html; join.html is also reachable as /join.
+    "not_found_handling": "404-page",
+    "html_handling": "drop-trailing-slash"
+  },
+  "routes": [{ "pattern": "household.dustshop.dev", "custom_domain": true }],
+  // No *.workers.dev address: the site only lives on its own domain.
+  "workers_dev": false,
+  "preview_urls": false
+}

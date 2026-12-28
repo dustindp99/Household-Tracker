@@ -42,3 +42,7 @@ yarn-error.*
 
 # Firebase config for push notifications (kept local, like .env.production)
 google-services.json
+
+# Wrangler (Cloudflare) local state and secrets
+.wrangler/
+.dev.vars*

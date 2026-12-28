@@ -58,6 +58,18 @@ select vault.create_secret('<service role key from the dashboard>', 'service_rol
 
 Pushes go through Expo's push service, which delivers to Android through Firebase. That needs the Expo project ID (in `app.json`), the project's `google-services.json` from Firebase (kept out of git), and the Firebase service-account key uploaded to Expo (`npx eas-cli credentials -p android`, then Google Service Account, then FCM V1).
 
+## Invite website
+
+Invite links (`https://household.dustshop.dev/join/<code>`) are served by the static site in `site/`, on Cloudflare Workers (`wrangler.jsonc`).
+
+```sh
+npm run site:dev      # preview at http://localhost:8787, e.g. /join/K7M2QXAB
+npx wrangler login    # once per computer
+npm run site:deploy   # publish
+```
+
+`site/.well-known/assetlinks.json` lets Android open invite links straight in the app (App Links). It must list the SHA-256 fingerprint of every key that signs a build you install, currently only the shared debug key. Android checks it when the app is installed; to check again later, run `adb shell pm verify-app-links --re-verify com.householdtracker.app`.
+
 ## Development build (Android)
 
 Expo Go can't receive push notifications, so the app also runs as a development build: our own app, with Expo Go's live reload. It's built on this computer, not in Expo's cloud.

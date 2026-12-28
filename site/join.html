@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#FAF9F6" />
+    <title>You're invited · Household Tracker</title>
+    <meta property="og:title" content="You're invited to a household on Household Tracker" />
+    <meta property="og:description" content="Keep track of what your household has on hand, together." />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/join.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <img class="mark" src="/icon.png" alt="" width="72" height="72" />
+
+      <div id="invite">
+        <h1>You're invited</h1>
+        <p>Someone has invited you to share their household's inventory on Household Tracker.</p>
+
+        <div class="card">
+          <div class="label">Invite code</div>
+          <div class="code" id="code"></div>
+        </div>
+
+        <a class="button" id="open" href="#" hidden>Open in Household Tracker</a>
+
+        <div class="notice" id="not-installed" hidden>
+          <p>Household Tracker doesn't seem to be on this phone yet.</p>
+        </div>
+
+        <div class="notice" id="not-android" hidden>
+          <p>Household Tracker is only on Android for now. Open this link on an Android phone.</p>
+        </div>
+
+        <div class="section">
+          <h2>Don't have the app?</h2>
+          <p>
+            Household Tracker isn't in app stores yet. Ask the person who invited you how to get it.
+            Then open this link again, or enter the code above in the app.
+          </p>
+          <p class="spaced">Invites can be used once and expire after 7 days.</p>
+        </div>
+      </div>
+
+      <div id="invalid" hidden>
+        <h1>This invite link isn't complete</h1>
+        <p>
+          Part of the link may be missing. Ask the person who invited you to send it again, or to give you
+          the 8-character code to enter in the app.
+        </p>
+      </div>
+
+      <footer>Household Tracker</footer>
+    </main>
+  </body>
+</html>
