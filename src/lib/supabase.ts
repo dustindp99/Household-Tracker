@@ -4,8 +4,11 @@ import { AppState } from 'react-native';
 
 import type { Database } from './database.types';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// `npm run start:hosted` sets the HOSTED_ pair to try the hosted project during development.
+// It needs its own names because, in development, Expo lets .env.local override the terminal's values.
+const supabaseUrl = process.env.EXPO_PUBLIC_HOSTED_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabasePublishableKey =
+  process.env.EXPO_PUBLIC_HOSTED_SUPABASE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 if (!supabaseUrl || !supabasePublishableKey) {
   throw new Error(

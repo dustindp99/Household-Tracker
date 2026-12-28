@@ -22,6 +22,8 @@ Restart Expo with `npx expo start -c` after changing `.env.local`, because the a
 
 Local Supabase doesn't send real email. Read sign-in codes at http://127.0.0.1:54324.
 
+To try the hosted project instead, for example to test real sign-in emails, run `npm run start:hosted`. It uses the values in `.env.production`. Setting them in the terminal doesn't work, because in development Expo lets `.env.local` override them. Switch back with `npx expo start -c`.
+
 Run `npm run db:stop` when you're done. Your local data is kept.
 
 ## Checks
