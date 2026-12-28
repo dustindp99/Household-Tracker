@@ -9,7 +9,8 @@ import { type PropsWithChildren, useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { listMyHouseholds } from '@/lib/households';
-import { canUsePush, groceryTarget, registerThisPhone, showNotificationsInForeground } from '@/lib/push';
+import { PushRegistration } from '@/components/PushRegistration';
+import { groceryTarget, showNotificationsInForeground } from '@/lib/push';
 import { CACHE_MAX_AGE, createQueryClient, persister } from '@/lib/queryClient';
 import { colors, fontFiles, fonts } from '@/ui/theme';
 
@@ -61,20 +62,6 @@ function RootNavigator() {
       <Screens />
     </UserQueryProvider>
   );
-}
-
-// Keeps this phone registered for the signed-in user, without asking for permission here: the
-// Notifications screen asks the first time something is switched on.
-function PushRegistration({ userId }: { userId: string }) {
-  useEffect(() => {
-    // Expo Go can't do push, and on Android even listening for token changes throws there.
-    if (!canUsePush()) return;
-    const register = () => registerThisPhone(false).catch(() => {});
-    register();
-    const subscription = Notifications.addPushTokenListener(register);
-    return () => subscription.remove();
-  }, [userId]);
-  return null;
 }
 
 type NavState = { index?: number; routes: { name: string; params?: object; state?: NavState }[] };
