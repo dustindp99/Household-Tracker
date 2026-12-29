@@ -63,6 +63,8 @@
     "usb": "scripts/android.sh usb",
     "site:dev": "wrangler dev",
     "site:deploy": "wrangler deploy",
+    "db:backup": "scripts/backup-db.sh",
+    "db:backup:schedule": "scripts/install-backup-timer.sh",
     "push:list": "node --dns-result-order=ipv4first scripts/push-test.mjs",
     "push:test": "node --dns-result-order=ipv4first scripts/push-test.mjs send"
   },

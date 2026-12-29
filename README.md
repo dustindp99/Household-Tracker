@@ -58,6 +58,25 @@ select vault.create_secret('<service role key from the dashboard>', 'service_rol
 
 Pushes go through Expo's push service, which delivers to Android through Firebase. That needs the Expo project ID (in `app.json`), the project's `google-services.json` from Firebase (kept out of git), and the Firebase service-account key uploaded to Expo (`npx eas-cli credentials -p android`, then Google Service Account, then FCM V1).
 
+## Database backups
+
+`npm run db:backup` saves the hosted database into `~/Backups/household-tracker/hosted_<date>/`: `schema.sql.gz` (tables, functions, policies) and `data.sql.gz` (every row, including sign-in accounts). It keeps the newest 30 backups. The files hold everyone's email addresses, so only you can read them; keep any copy you make elsewhere (e.g. a cloud drive) private too. Sign-in sessions are left out, so after a restore everyone signs in again. The Vault secrets aren't included either.
+
+It uses the linked project (`npx supabase link`) and may ask for the database password (Project Settings → Database). `BACKUP_TARGET=local` backs up the local database instead.
+
+`npm run db:backup:schedule` installs a systemd user timer that backs up daily around noon, or at the next chance if the laptop was off. It retries a few times and shows a desktop notification if it still fails. For the timer, the password goes in `~/.config/household-tracker/backup.env` as `SUPABASE_DB_PASSWORD=...`. Check on it with `systemctl --user list-timers` and `journalctl --user -u household-tracker-backup`; `scripts/install-backup-timer.sh remove` uninstalls it.
+
+To restore into a new Supabase project (or the same one, emptied):
+
+1. Link it (`npx supabase link --project-ref <ref>`) and run `npx supabase db push`, which creates the tables and the scheduled job from the migrations.
+2. Load the data, with triggers off so nothing is re-sent. `psql` comes with `postgresql-client`; the connection string is under Connect in the dashboard.
+   ```sh
+   (echo 'set session_replication_role = replica;'; zcat data.sql.gz) | psql "<connection string>"
+   ```
+3. Set up the rest again as described under Notifications: the Vault secrets, `npx supabase functions deploy send-notifications`, and in the dashboard, custom SMTP and the email template.
+
+`schema.sql.gz` is a record of the exact schema at backup time, for when the migrations and the hosted database might differ.
+
 ## Invite website
 
 Invite links (`https://household.dustshop.dev/join/<code>`) are served by the static site in `site/`, on Cloudflare Workers (`wrangler.jsonc`).
