@@ -33,6 +33,8 @@ export function Screen(props: {
       style={styles.screen}
       contentContainerStyle={[styles.screenContent, props.contentStyle]}
       keyboardShouldPersistTaps={props.keyboardShouldPersistTaps}
+      // iOS doesn't resize the screen for the keyboard as Android does, so scroll fields above it.
+      automaticallyAdjustKeyboardInsets
     >
       {props.children}
     </ScrollView>
