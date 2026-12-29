@@ -6,6 +6,7 @@ import { router, Stack, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { type PropsWithChildren, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { listMyHouseholds } from '@/lib/households';
@@ -83,8 +84,13 @@ function isScreen(route: NavState['routes'][number] | undefined, name: string, h
 // underneath so Back goes there and live sync keeps running. It waits until navigation is ready
 // and the user's households are known, and ignores taps on households they aren't in (such as
 // a notification left from someone who used to be signed in on this phone).
+// expo-notifications has no taps to report on web, and this hook throws there. The platform
+// never changes while the app runs, so picking the hook once keeps the rules of hooks.
+const useLastNotificationResponse =
+  Platform.OS === 'web' ? () => undefined : Notifications.useLastNotificationResponse;
+
 function useNotificationTaps(userId: string | null) {
-  const response = Notifications.useLastNotificationResponse();
+  const response = useLastNotificationResponse();
   const navigation = useRootNavigationState() as (NavState & { key?: string }) | undefined;
   const isNavigationReady = !!navigation?.key;
   const households = useQuery({

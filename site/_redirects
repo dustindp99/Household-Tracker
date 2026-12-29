@@ -1,2 +1,4 @@
 # Every invite link shows the same page; join.js reads the code from the address.
 /join/*  /join  200
+# The newest APK, attached to the latest GitHub release under a fixed name (see README).
+/download/latest  https://github.com/dustindp99/Household-Tracker/releases/latest/download/household-tracker.apk  302
