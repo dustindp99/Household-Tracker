@@ -194,3 +194,7 @@ footer {
 a {
   color: var(--accent);
 }
+
+.section .button.download {
+  margin: 12px 0 8px;
+}
