@@ -128,6 +128,37 @@ p {
   outline-offset: 2px;
 }
 
+.button.secondary {
+  margin-top: 16px;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+
+.button.secondary:hover,
+.button.secondary:active {
+  background: var(--accent-soft);
+}
+
+.button.download {
+  margin-top: 28px;
+}
+
+.steps {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  color: var(--muted);
+}
+
+.steps li + li {
+  margin-top: 10px;
+}
+
+.steps strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .section {
   margin-top: 32px;
   padding-top: 24px;

@@ -68,7 +68,7 @@ npx wrangler login    # once per computer
 npm run site:deploy   # publish
 ```
 
-`site/.well-known/assetlinks.json` lets Android open invite links straight in the app (App Links). It must list the SHA-256 fingerprint of every key that signs a build you install, currently only the shared debug key. Android checks it when the app is installed; to check again later, run `adb shell pm verify-app-links --re-verify com.householdtracker.app`.
+`site/.well-known/assetlinks.json` lets Android open invite links straight in the app (App Links). It must list the SHA-256 fingerprint of every key that signs a build you install: the release key and the shared debug key (and, if the app moves to Google Play, Play's app signing key). Android checks it when the app is installed; to check again later, run `adb shell pm verify-app-links --re-verify com.householdtracker.app`.
 
 ## Development build (Android)
 
@@ -85,6 +85,20 @@ npx expo start             # then open "Household Tracker" on the phone, not Exp
 Rebuild after adding a package with native code, or changing `app.json` (icons, splash, plugins). JavaScript changes just reload. `android/` is generated and not in git.
 
 On networks with broken IPv6, Node commands that time out (`npx eas-cli`, `npx expo install`) work with `NODE_OPTIONS=--dns-result-order=ipv4first` in front. The build script sets this, and retries stalled downloads.
+
+## Release build (Android)
+
+Release builds are what other people install, from the site's download page. They talk to the hosted Supabase project (from `.env.production`) and are signed with the release key.
+
+The release key lives outside the repo, in `~/.android-release/household-tracker/` (`release.jks` and `signing.properties`, which holds its password). **Back up both files together**, e.g. in a password manager. Without them, existing installs can't be updated and everyone has to reinstall. Its SHA-256 fingerprint is in `site/.well-known/assetlinks.json`.
+
+To make a release:
+
+1. Raise `expo.version` (shown to people, e.g. `1.0.1`) and `expo.android.versionCode` (a whole number that must go up every time) in `app.json`.
+2. `npm run android:release` builds `dist/household-tracker-<version>-<versionCode>.apk`, for 64- and 32-bit phones.
+3. Commit and push, then `npm run release:publish`. It makes the GitHub release `v<version>` with the APK as `household-tracker.apk`, which is where the site's download button points.
+
+A release build and a development build are signed with different keys, so a phone can't have both: uninstall one before installing the other (`adb uninstall com.householdtracker.app`). Installing a newer release over an older one keeps the sign-in.
 
 ## Testing push notifications
 

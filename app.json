@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#2E6A6C",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -58,6 +58,8 @@
     "functions:serve:live": "supabase functions serve",
     "android:build": "scripts/android.sh build",
     "android:install": "scripts/android.sh install",
+    "android:release": "scripts/android.sh release",
+    "release:publish": "scripts/publish-release.sh",
     "usb": "scripts/android.sh usb",
     "site:dev": "wrangler dev",
     "site:deploy": "wrangler deploy",
