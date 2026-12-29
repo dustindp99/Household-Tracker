@@ -2,7 +2,7 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["C3F2493GA9.com.householdtracker.app"],
+        "appIDs": ["C3F2493GA9.dev.dustshop.householdtracker"],
         "components": [{ "/": "/join/*", "comment": "Invite links open the Join screen" }]
       }
     ]

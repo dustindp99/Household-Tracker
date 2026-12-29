@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.householdtracker.app",
+      "bundleIdentifier": "dev.dustshop.householdtracker",
       "associatedDomains": [
         "applinks:household.dustshop.dev"
       ],
