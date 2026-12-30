@@ -26,6 +26,10 @@ create function pg_temp.member(letter text) returns uuid language sql as $$
   where user_id = ('00000000-0000-0000-0000-00000000000' || letter)::uuid
     and household_id = (select value::uuid from ctx where key = 'h');
 $$;
+-- The server-side functions act on everyone, so checks on them leave out people who were already in the database.
+create function pg_temp.is_test_user(id uuid) returns boolean language sql as $$
+  select id::text like '00000000-0000-0000-0000-00000000000_';
+$$;
 grant execute on all functions in schema pg_temp to authenticated, service_role;
 
 -- Status, matching itemStatus in the app
@@ -131,7 +135,7 @@ select is(
 -- Queuing status changes. Followers of Eggs: owner, editor, viewer. Of Soap: owner.
 create function pg_temp.queued() returns text[] language sql as $$
   select coalesce(array_agg(right(user_id::text, 1) || ':' || status order by user_id, id), '{}')
-  from private.notification_queue;
+  from private.notification_queue where pg_temp.is_test_user(user_id);
 $$;
 set local role authenticated;
 select pg_temp.login('b');
@@ -160,7 +164,8 @@ set local role authenticated;
 select throws_ok($$select * from claim_notifications()$$, '42501', null, 'members cannot claim notifications');
 set local role service_role;
 select results_eq(
-  $$select right(user_id::text, 1), household_name, item_name, status from claim_notifications()$$,
+  $$select right(user_id::text, 1), household_name, item_name, status from claim_notifications()
+    where pg_temp.is_test_user(user_id)$$,
   $$values ('a', 'Home', 'Soap', 'out')$$,
   'claiming skips items restocked since they were queued');
 reset role;
@@ -194,13 +199,15 @@ set local role authenticated;
 select throws_ok($$select * from claim_due_summaries()$$, '42501', null, 'members cannot claim summaries');
 set local role service_role;
 select results_eq(
-  $$select right(user_id::text, 1), household_name, out_items, low_items from claim_due_summaries()$$,
+  $$select right(user_id::text, 1), household_name, out_items, low_items from claim_due_summaries()
+    where pg_temp.is_test_user(user_id)$$,
   $$values ('a', 'Home', array['Brown eggs', 'Soap'], '{}'::text[])$$,
   'sends due summaries that have something to report, and not ones due later or with nothing to report');
 select is((select count(*)::integer from claim_due_summaries()), 0, 'each summary is sent once a day');
 reset role;
 select is(
-  (select count(*)::integer from summary_settings where last_sent_on is not null), 2,
+  (select count(*)::integer from summary_settings join members on members.id = member_id
+    where last_sent_on is not null and pg_temp.is_test_user(user_id)), 2,
   'a summary with nothing to report still counts as sent for today');
 
 select * from finish();

@@ -36,6 +36,8 @@ npm run test:integration       # real flows, always against local Supabase (need
 npx supabase test db           # database permission tests (needs db:start)
 ```
 
+GitHub Actions runs all of these except `test:integration` on every pull request to `main` and every push to `main` (`.github/workflows/checks.yml`). They show up as two checks: "Types and tests" and "Database tests", which uses a fresh database. Run `test:integration` by hand before opening a pull request that touches the database, sign-in, live sync or Edge Functions.
+
 `npm run functions:serve` runs the Edge Functions locally until you stop it. It sends push messages to a fake Expo server that the integration tests start, never to real phones.
 
 To apply new database migrations without losing local data, run `npx supabase migration up --local`.
