@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Stepper } from '@/components/Stepper';
+import { StockHamster } from '@/components/StockHamster';
 import { errorMessage, getHousehold, listMembers } from '@/lib/households';
 import {
   canEditItems,
@@ -13,6 +14,7 @@ import {
   countStatuses,
   formatItemCount,
   formatStock,
+  formatToBuy,
   type Item,
   itemStatus,
   listCategories,
@@ -20,6 +22,7 @@ import {
   listSpots,
   nestSpots,
   type Spot,
+  stockLevel,
 } from '@/lib/items';
 import { useHouseholdSync } from '@/lib/useHouseholdSync';
 import { useIsOnline } from '@/lib/useIsOnline';
@@ -28,7 +31,6 @@ import {
   Banner,
   Button,
   Group,
-  HouseMark,
   Icon,
   IconButton,
   MessageScreen,
@@ -269,11 +271,12 @@ export default function InventoryScreen() {
     <Screen>
       {header}
       <View style={styles.hero}>
-        <HouseMark />
+        <StockHamster level={stockLevel(allItems)} />
         <View style={styles.heroText}>
           <Text style={type.title} accessibilityRole="header">
             {household.data.name}
           </Text>
+          {allItems.length > 0 && <Text style={type.small}>{formatToBuy(toBuy)}</Text>}
           <Text style={type.small}>{memberCount === 1 ? '1 member' : `${memberCount} members`}</Text>
         </View>
       </View>

@@ -4,12 +4,14 @@ import {
   createSpot,
   formatItemCount,
   formatStock,
+  formatToBuy,
   groceryList,
   type Item,
   itemStatus,
   nestSpots,
   parseCount,
   type Spot,
+  stockLevel,
   updateSpot,
 } from './items';
 
@@ -76,6 +78,38 @@ describe('itemStatus', () => {
     ['a yes/no marked low', yesNo(true, true), 'low'],
   ])('%s is %s', (_, item, expected) => {
     expect(itemStatus(item)).toBe(expected);
+  });
+});
+
+describe('stockLevel', () => {
+  const counter = { tracking_type: 'counter', in_stock: null, low_threshold: 1, marked_low: false } as const;
+  const ok = { ...counter, quantity: 5 };
+  const low = { ...counter, quantity: 1 };
+  const out = { ...counter, quantity: 0 };
+
+  it.each([
+    ['no items', [], 'half-full'],
+    ['one item that is fine', [ok], 'full'],
+    ['several items that are fine', [ok, ok, ok], 'full'],
+    ['one item that is low', [low], 'empty'],
+    ['one of two low', [ok, low], 'empty'],
+    ['one of three out', [ok, ok, out], 'half-full'],
+    ['just under half low or out', [ok, ok, ok, low, out], 'half-full'],
+    ['exactly half low or out', [ok, ok, low, out], 'empty'],
+    ['just over half low or out', [ok, ok, low, low, out], 'empty'],
+    ['everything out', [out, out], 'empty'],
+  ] as const)('%s', (_, items, expected) => {
+    expect(stockLevel([...items])).toBe(expected);
+  });
+});
+
+describe('formatToBuy', () => {
+  it.each([
+    [0, 'All stocked'],
+    [1, '1 thing to buy'],
+    [3, '3 things to buy'],
+  ])('%s: %s', (toBuy, expected) => {
+    expect(formatToBuy(toBuy)).toBe(expected);
   });
 });
 
