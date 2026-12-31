@@ -210,5 +210,24 @@ select is(
     where last_sent_on is not null and pg_temp.is_test_user(user_id)), 2,
   'a summary with nothing to report still counts as sent for today');
 
+-- A household with no items has nothing to report either. Its summary is the only one still due.
+set local role authenticated;
+select pg_temp.login('d');
+insert into ctx select 'empty', create_household('Empty', 'Dan')::text;
+reset role;
+insert into summary_settings (member_id, enabled, send_at, time_zone)
+  select id, true, (select value::time from ctx where key = 'slot'), 'UTC'
+  from members where household_id = pg_temp.val('empty');
+set local role service_role;
+select is_empty(
+  $$select household_name, out_items, low_items from claim_due_summaries()
+    where household_id = pg_temp.val('empty')$$,
+  'a household with no items gets no summary');
+reset role;
+select is(
+  (select last_sent_on from summary_settings join members on members.id = member_id
+    where household_id = pg_temp.val('empty')), (now() at time zone 'UTC')::date,
+  'and its summary still counts as sent for today');
+
 select * from finish();
 rollback;
