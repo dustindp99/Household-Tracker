@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -9,10 +9,16 @@ import { Stepper } from '@/components/Stepper';
 import { errorMessage, getHousehold, listMembers } from '@/lib/households';
 import {
   canEditItems,
+  type Category,
+  countStatuses,
+  formatItemCount,
   formatStock,
+  type Item,
   itemStatus,
   listCategories,
   listItems,
+  listSpots,
+  type Spot,
 } from '@/lib/items';
 import { useHouseholdSync } from '@/lib/useHouseholdSync';
 import { useIsOnline } from '@/lib/useIsOnline';
@@ -43,7 +49,9 @@ export default function InventoryScreen() {
     queryKey: ['households', id, 'categories'],
     queryFn: () => listCategories(id),
   });
+  const spots = useQuery({ queryKey: ['households', id, 'spots'], queryFn: () => listSpots(id) });
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
+  const [openSpots, setOpenSpots] = useState<string[]>([]);
   const stock = useStockChange(id);
   const isOnline = useIsOnline();
 
@@ -57,7 +65,13 @@ export default function InventoryScreen() {
 
   const me = members.data?.find((member) => member.user_id === session?.user.id);
   const canEdit = canEditItems(me?.role) && isOnline;
-  const failure = household.error ?? members.error ?? categories.error ?? items.error;
+  const failure = household.error ?? members.error ?? categories.error ?? spots.error ?? items.error;
+
+  function toggleSpot(spotId: string) {
+    setOpenSpots((open) =>
+      open.includes(spotId) ? open.filter((openId) => openId !== spotId) : [...open, spotId],
+    );
+  }
 
   const offlineBanner = !isOnline && (
     <Banner>You're offline. Showing saved data; changes are turned off until you reconnect.</Banner>
@@ -79,7 +93,7 @@ export default function InventoryScreen() {
   );
 
   // A failed refresh leaves the last good data in place, so only show an error if there's nothing to show.
-  if (household.data === undefined || !members.data || !categories.data || !items.data) {
+  if (household.data === undefined || !members.data || !categories.data || !spots.data || !items.data) {
     return (
       <MessageScreen>
         {header}
@@ -99,6 +113,122 @@ export default function InventoryScreen() {
 
   const toBuy = items.data.filter((item) => itemStatus(item) !== 'ok').length;
   const memberCount = members.data.length;
+  const allItems = items.data;
+  const allSpots = spots.data;
+
+  const renderItem = (item: Item) => (
+    <Row key={item.id}>
+      {canEdit ? (
+        <Link
+          href={{ pathname: '/household/[id]/item', params: { id, itemId: item.id } }}
+          asChild
+        >
+          <Pressable
+            style={styles.name}
+            accessibilityRole="button"
+            accessibilityHint="Edit this item"
+          >
+            <Text style={type.body}>{item.name}</Text>
+            <StatusBadge status={itemStatus(item)} />
+          </Pressable>
+        </Link>
+      ) : (
+        <View style={styles.name}>
+          <Text style={type.body}>{item.name}</Text>
+          <StatusBadge status={itemStatus(item)} />
+        </View>
+      )}
+
+      {!canEdit ? (
+        <Text style={styles.stock}>{formatStock(item)}</Text>
+      ) : item.tracking_type === 'counter' ? (
+        <Stepper
+          name={item.name}
+          value={item.quantity ?? 0}
+          onChange={(delta) => stock.adjust(item, delta)}
+        />
+      ) : (
+        <View style={styles.toggle}>
+          <Text style={type.small}>{formatStock(item)}</Text>
+          <Toggle
+            value={!!item.in_stock}
+            onValueChange={(inStock) => stock.setInStock(item, inStock)}
+            accessibilityLabel={`Have ${item.name}`}
+          />
+        </View>
+      )}
+    </Row>
+  );
+
+  function renderSpot(spot: Spot, category: Category) {
+    const spotItems = allItems.filter((item) => item.spot_id === spot.id);
+    const counts = countStatuses(spotItems);
+    const isOpen = openSpots.includes(spot.id);
+    const summary = spotItems.length === 0 ? 'Empty' : formatItemCount(spotItems.length);
+    const label = [
+      spot.name,
+      summary,
+      counts.low > 0 && `${counts.low} low`,
+      counts.out > 0 && `${counts.out} out`,
+    ];
+    return (
+      <View key={spot.id}>
+        <Pressable
+          style={({ pressed }) => [styles.spot, pressed && styles.pressed]}
+          onPress={() => toggleSpot(spot.id)}
+          accessibilityRole="button"
+          accessibilityLabel={label.filter(Boolean).join(', ')}
+          aria-expanded={isOpen}
+        >
+          <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} />
+          <View style={styles.spotText}>
+            <Text style={[type.body, styles.spotName]}>{spot.name}</Text>
+            <Text style={type.small}>{summary}</Text>
+          </View>
+          <StatusBadge status="low" count={counts.low} />
+          <StatusBadge status="out" count={counts.out} />
+        </Pressable>
+
+        {isOpen && (
+          <Group style={styles.spotContents}>
+            {spotItems.length === 0 && (
+              <Row>
+                <Text style={type.hint}>No items yet.</Text>
+              </Row>
+            )}
+
+            {spotItems.map(renderItem)}
+
+            {canEdit && (
+              <View style={styles.placeActions}>
+                <Button
+                  variant="text"
+                  icon="plus"
+                  title="Add item"
+                  accessibilityLabel={`Add item to ${spot.name} in ${category.name}`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/household/[id]/item',
+                      params: { id, categoryId: category.id, spotId: spot.id },
+                    })
+                  }
+                />
+                <Button
+                  variant="text"
+                  title="Edit"
+                  accessibilityLabel={`Edit ${spot.name} in ${category.name}`}
+                  style={styles.editSpot}
+                  onPress={() =>
+                    router.push({ pathname: '/household/[id]/spot', params: { id, spotId: spot.id } })
+                  }
+                />
+              </View>
+            )}
+          </Group>
+        )}
+      </View>
+    );
+  }
 
   return (
     <Screen>
@@ -151,7 +281,12 @@ export default function InventoryScreen() {
       )}
 
       {categories.data.map((category) => {
-        const categoryItems = items.data.filter((item) => item.category_id === category.id);
+        const categorySpots = allSpots.filter((spot) => spot.category_id === category.id);
+        // Goes by the spots on screen, so an item still shows here if its spot was just deleted.
+        const looseItems = allItems.filter(
+          (item) =>
+            item.category_id === category.id && !categorySpots.some((spot) => spot.id === item.spot_id),
+        );
         return (
           <View key={category.id} style={styles.section}>
             <SectionHeader
@@ -171,69 +306,43 @@ export default function InventoryScreen() {
               }
             />
             <Group>
-              {categoryItems.length === 0 && (
+              {categorySpots.length === 0 && looseItems.length === 0 && (
                 <Row>
                   <Text style={type.hint}>No items yet.</Text>
                 </Row>
               )}
 
-              {categoryItems.map((item) => (
-                <Row key={item.id}>
-                  {canEdit ? (
-                    <Link
-                      href={{ pathname: '/household/[id]/item', params: { id, itemId: item.id } }}
-                      asChild
-                    >
-                      <Pressable
-                        style={styles.name}
-                        accessibilityRole="button"
-                        accessibilityHint="Edit this item"
-                      >
-                        <Text style={type.body}>{item.name}</Text>
-                        <StatusBadge status={itemStatus(item)} />
-                      </Pressable>
-                    </Link>
-                  ) : (
-                    <View style={styles.name}>
-                      <Text style={type.body}>{item.name}</Text>
-                      <StatusBadge status={itemStatus(item)} />
-                    </View>
-                  )}
+              {categorySpots.map((spot) => renderSpot(spot, category))}
 
-                  {!canEdit ? (
-                    <Text style={styles.stock}>{formatStock(item)}</Text>
-                  ) : item.tracking_type === 'counter' ? (
-                    <Stepper
-                      name={item.name}
-                      value={item.quantity ?? 0}
-                      onChange={(delta) => stock.adjust(item, delta)}
-                    />
-                  ) : (
-                    <View style={styles.toggle}>
-                      <Text style={type.small}>{formatStock(item)}</Text>
-                      <Toggle
-                        value={!!item.in_stock}
-                        onValueChange={(inStock) => stock.setInStock(item, inStock)}
-                        accessibilityLabel={`Have ${item.name}`}
-                      />
-                    </View>
-                  )}
-                </Row>
-              ))}
+              {looseItems.map(renderItem)}
 
               {canEdit && (
-                <Button
-                  variant="text"
-                  icon="plus"
-                  title="Add item"
-                  accessibilityLabel={`Add item to ${category.name}`}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/household/[id]/item',
-                      params: { id, categoryId: category.id },
-                    })
-                  }
-                />
+                <View style={styles.placeActions}>
+                  <Button
+                    variant="text"
+                    icon="plus"
+                    title="Add item"
+                    accessibilityLabel={`Add item to ${category.name}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/household/[id]/item',
+                        params: { id, categoryId: category.id },
+                      })
+                    }
+                  />
+                  <Button
+                    variant="text"
+                    icon="plus"
+                    title="Add spot"
+                    accessibilityLabel={`Add spot to ${category.name}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/household/[id]/spot',
+                        params: { id, categoryId: category.id },
+                      })
+                    }
+                  />
+                </View>
               )}
             </Group>
           </View>
@@ -315,6 +424,37 @@ const styles = StyleSheet.create({
     columnGap: 10,
     rowGap: 2,
     paddingVertical: 8,
+  },
+  spot: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+    minHeight: 60,
+    paddingRight: 16,
+    paddingVertical: 8,
+  },
+  spotText: {
+    flex: 1,
+    gap: 1,
+  },
+  spotName: {
+    fontFamily: fonts.bold,
+  },
+  // A group within the category's group, stepped in to line up with the spot's name.
+  spotContents: {
+    borderBottomWidth: 0,
+    borderColor: colors.divider,
+    marginLeft: 30,
+    marginRight: 0,
+    paddingLeft: 0,
+  },
+  placeActions: {
+    flexDirection: 'row',
+    gap: 22,
+    paddingRight: 16,
+  },
+  editSpot: {
+    marginLeft: 'auto',
   },
   toggle: {
     alignItems: 'center',

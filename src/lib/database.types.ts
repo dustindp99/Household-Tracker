@@ -131,17 +131,23 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "category_id": string,"household_id": string,"id": string,"in_stock": boolean | null,"low_threshold": number | null,"marked_low": boolean,"name": string,"quantity": number | null,"tracking_type": Database["public"]['Enums']["tracking_type"],"updated_at": string,"updated_by": string | null
+                    "category_id": string,"household_id": string,"id": string,"in_stock": boolean | null,"low_threshold": number | null,"marked_low": boolean,"name": string,"quantity": number | null,"spot_id": string | null,"tracking_type": Database["public"]['Enums']["tracking_type"],"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id": string,"household_id": string,"id"?: string,"in_stock"?: boolean | null,"low_threshold"?: number | null,"marked_low"?: boolean,"name": string,"quantity"?: number | null,"tracking_type": Database["public"]['Enums']["tracking_type"],"updated_at"?: string,"updated_by"?: string | null
+                    "category_id": string,"household_id": string,"id"?: string,"in_stock"?: boolean | null,"low_threshold"?: number | null,"marked_low"?: boolean,"name": string,"quantity"?: number | null,"spot_id"?: string | null,"tracking_type": Database["public"]['Enums']["tracking_type"],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "category_id"?: string,"household_id"?: string,"id"?: string,"in_stock"?: boolean | null,"low_threshold"?: number | null,"marked_low"?: boolean,"name"?: string,"quantity"?: number | null,"tracking_type"?: Database["public"]['Enums']["tracking_type"],"updated_at"?: string,"updated_by"?: string | null
+                    "category_id"?: string,"household_id"?: string,"id"?: string,"in_stock"?: boolean | null,"low_threshold"?: number | null,"marked_low"?: boolean,"name"?: string,"quantity"?: number | null,"spot_id"?: string | null,"tracking_type"?: Database["public"]['Enums']["tracking_type"],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "items_category_id_spot_id_fkey"
+      columns: ["category_id","spot_id"]
+isOneToOne: false
+      referencedRelation: "spots"
+      referencedColumns: ["category_id","id"]
+    },{
       foreignKeyName: "items_household_id_category_id_fkey"
       columns: ["household_id","category_id"]
 isOneToOne: false
@@ -188,6 +194,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"spots": {
+                  Row: {
+                    "category_id": string,"created_at": string,"household_id": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id": string,"created_at"?: string,"household_id": string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "category_id"?: string,"created_at"?: string,"household_id"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "spots_household_id_category_id_fkey"
+      columns: ["household_id","category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "spots_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"summary_settings": {
                   Row: {

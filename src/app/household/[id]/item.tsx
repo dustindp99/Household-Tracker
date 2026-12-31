@@ -13,7 +13,9 @@ import {
   type ItemChanges,
   listCategories,
   listItems,
+  listSpots,
   parseCount,
+  type Spot,
   type TrackingType,
   updateItem,
 } from '@/lib/items';
@@ -30,16 +32,21 @@ const STOCK_OPTIONS: { value: 'yes' | 'no'; label: string }[] = [
   { value: 'no', label: "No, we're out" },
 ];
 
+const NO_SPOT = 'none';
+
 function ItemForm(props: {
   householdId: string;
   categories: Category[];
+  spots: Spot[];
   initialCategoryId: string;
+  initialSpotId?: string;
   item?: Item;
 }) {
   const { householdId, categories, item } = props;
   const queryClient = useQueryClient();
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState(item?.category_id ?? props.initialCategoryId);
+  const [chosenSpotId, setChosenSpotId] = useState(item ? item.spot_id : (props.initialSpotId ?? null));
   const [trackingType, setTrackingType] = useState<TrackingType>(item?.tracking_type ?? 'counter');
   const [quantity, setQuantity] = useState(item?.quantity?.toString() ?? '0');
   const [inStock, setInStock] = useState<'yes' | 'no'>(item?.in_stock === false ? 'no' : 'yes');
@@ -48,6 +55,10 @@ function ItemForm(props: {
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
+  const categorySpots = props.spots.filter((spot) => spot.category_id === categoryId);
+  // Another member can delete the chosen spot while this form is open.
+  const spotId = categorySpots.some((spot) => spot.id === chosenSpotId) ? chosenSpotId : null;
+
   const isCounter = trackingType === 'counter';
   const parsedQuantity = parseCount(quantity);
   const parsedThreshold = parseCount(threshold);
@@ -55,6 +66,12 @@ function ItemForm(props: {
   const isValid = !!name.trim() && (!isCounter || (parsedQuantity !== null && isThresholdValid));
   // An item that's out is already on the grocery list, so "running low" only applies to one you have.
   const wouldBeOut = isCounter ? parsedQuantity === 0 : inStock === 'no';
+
+  function chooseCategory(id: string) {
+    if (id === categoryId) return;
+    setCategoryId(id);
+    setChosenSpotId(null);
+  }
 
   async function run(action: () => Promise<void>) {
     setIsBusy(true);
@@ -80,6 +97,7 @@ function ItemForm(props: {
         createItem({
           household_id: householdId,
           category_id: categoryId,
+          spot_id: spotId,
           name,
           tracking_type: trackingType,
           low_threshold: lowThreshold,
@@ -89,7 +107,12 @@ function ItemForm(props: {
       );
     }
 
-    const changes: ItemChanges = { name, category_id: categoryId, low_threshold: lowThreshold };
+    const changes: ItemChanges = {
+      name,
+      category_id: categoryId,
+      spot_id: spotId,
+      low_threshold: lowThreshold,
+    };
     // Stock is left out unless edited here, so saving a rename can't overwrite another member's update.
     if (isCounter && parsedQuantity !== item.quantity) {
       changes.quantity = parsedQuantity;
@@ -126,9 +149,23 @@ function ItemForm(props: {
         <ChoiceChips
           options={categories.map((category) => ({ value: category.id, label: category.name }))}
           selected={categoryId}
-          onSelect={setCategoryId}
+          onSelect={chooseCategory}
         />
       </View>
+
+      {categorySpots.length > 0 && (
+        <View style={styles.field}>
+          <Text style={type.label}>Spot (optional)</Text>
+          <ChoiceChips
+            options={[
+              { value: NO_SPOT, label: 'No spot' },
+              ...categorySpots.map((spot) => ({ value: spot.id, label: spot.name })),
+            ]}
+            selected={spotId ?? NO_SPOT}
+            onSelect={(value) => setChosenSpotId(value === NO_SPOT ? null : value)}
+          />
+        </View>
+      )}
 
       {!item && (
         <View style={styles.field}>
@@ -192,24 +229,26 @@ function ItemForm(props: {
 }
 
 export default function ItemScreen() {
-  const { id, itemId, categoryId } = useLocalSearchParams<{
+  const { id, itemId, categoryId, spotId } = useLocalSearchParams<{
     id: string;
     itemId?: string;
     categoryId?: string;
+    spotId?: string;
   }>();
   const categories = useQuery({
     queryKey: ['households', id, 'categories'],
     queryFn: () => listCategories(id),
   });
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
+  const spots = useQuery({ queryKey: ['households', id, 'spots'], queryFn: () => listSpots(id) });
 
-  if (categories.isPending || items.isPending) {
+  if (categories.isPending || items.isPending || spots.isPending) {
     return <MessageScreen />;
   }
 
   const item = items.data?.find((candidate) => candidate.id === itemId);
   const initialCategoryId = item?.category_id ?? categoryId;
-  if (categories.isError || items.isError || !initialCategoryId || (itemId && !item)) {
+  if (categories.isError || items.isError || spots.isError || !initialCategoryId || (itemId && !item)) {
     return (
       <MessageScreen>
         <Text style={type.body}>This item couldn't be loaded. It may have been deleted.</Text>
@@ -221,7 +260,9 @@ export default function ItemScreen() {
     <ItemForm
       householdId={id}
       categories={categories.data}
+      spots={spots.data}
       initialCategoryId={initialCategoryId}
+      initialSpotId={spotId}
       item={item}
     />
   );

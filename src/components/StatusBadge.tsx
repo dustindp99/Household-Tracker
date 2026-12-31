@@ -8,13 +8,15 @@ const COLORS = { out: colors.out, low: colors.low } as const;
 
 // Nothing for items that are fine, so the label only appears when something needs buying.
 // The word is always shown, so the status never depends on colour alone.
-export function StatusBadge(props: { status: ItemStatus }) {
-  if (props.status === 'ok') return null;
+// With a count it stands for several items, as in "2 low", and shows nothing for none.
+export function StatusBadge(props: { status: ItemStatus; count?: number }) {
+  if (props.status === 'ok' || props.count === 0) return null;
   const color = COLORS[props.status];
+  const label = LABELS[props.status];
   return (
     <View style={styles.badge}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[styles.label, { color }]}>{LABELS[props.status]}</Text>
+      <Text style={[styles.label, { color }]}>{props.count === undefined ? label : `${props.count} ${label.toLowerCase()}`}</Text>
     </View>
   );
 }

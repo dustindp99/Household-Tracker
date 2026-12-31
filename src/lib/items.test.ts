@@ -1,4 +1,13 @@
-import { canEditItems, formatStock, groceryList, type Item, itemStatus, parseCount } from './items';
+import {
+  canEditItems,
+  countStatuses,
+  formatItemCount,
+  formatStock,
+  groceryList,
+  type Item,
+  itemStatus,
+  parseCount,
+} from './items';
 
 jest.mock('./supabase', () => ({ supabase: {} }));
 
@@ -94,5 +103,25 @@ describe('groceryList', () => {
   it('includes items marked low by hand', () => {
     const list = groceryList([bathroom], [item('Soap', 'bathroom', 9, { marked_low: true })]);
     expect(list[0].items.map((i) => i.name)).toEqual(['Soap']);
+  });
+});
+
+describe('countStatuses', () => {
+  it('counts how many items are out, low and fine', () => {
+    const items = [0, 0, 1, 5].map(
+      (quantity) => ({ tracking_type: 'counter', quantity, low_threshold: 1, marked_low: false }) as Item,
+    );
+    expect(countStatuses(items)).toEqual({ out: 2, low: 1, ok: 1 });
+    expect(countStatuses([])).toEqual({ out: 0, low: 0, ok: 0 });
+  });
+});
+
+describe('formatItemCount', () => {
+  it.each([
+    [0, '0 items'],
+    [1, '1 item'],
+    [8, '8 items'],
+  ])('%s: %s', (count, expected) => {
+    expect(formatItemCount(count)).toBe(expected);
   });
 });

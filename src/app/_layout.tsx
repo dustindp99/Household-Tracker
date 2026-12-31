@@ -131,6 +131,7 @@ function Screens() {
           <Stack.Screen name="household/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="household/[id]/settings" options={{ title: 'Household settings' }} />
           <Stack.Screen name="household/[id]/category" options={{ title: 'Category' }} />
+          <Stack.Screen name="household/[id]/spot" options={{ title: 'Spot' }} />
           <Stack.Screen name="household/[id]/item" options={{ title: 'Item' }} />
           <Stack.Screen name="household/[id]/grocery" options={{ title: 'Grocery list' }} />
           <Stack.Screen name="household/[id]/notifications" options={{ title: 'Notifications' }} />
