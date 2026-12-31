@@ -22,12 +22,19 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 const ERROR_CODE_MESSAGES: Record<string, string> = {
+  '23503': 'Something here was just moved or deleted. Go back and try again.',
   '23505': 'That name is already in use here. Try a different one.',
+  // A deadlock: two changes each waited for the other, so the database refused one of them.
+  '40P01': 'Someone else made a change at the same moment. Nothing was changed. Try again.',
   '42501': "You don't have permission to do that.",
 };
 
 export function errorMessage(error: unknown): string {
-  const { message = '', code = '' } = isErrorLike(error) ? error : {};
+  const { message = '', code = '', details } = isErrorLike(error) ? error : {};
+  // Deleting a spot moves the ones inside it out, and this one's name is taken there.
+  if (message === 'spot_name_taken') {
+    return `This category already has another spot called "${details}". Rename one of them, then try again. Nothing was changed.`;
+  }
   return (
     ERROR_MESSAGES[message] ??
     ERROR_CODE_MESSAGES[code] ??
@@ -35,7 +42,7 @@ export function errorMessage(error: unknown): string {
   );
 }
 
-function isErrorLike(value: unknown): value is { message?: string; code?: string } {
+function isErrorLike(value: unknown): value is { message?: string; code?: string; details?: string } {
   return typeof value === 'object' && value !== null;
 }
 

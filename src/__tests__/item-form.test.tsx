@@ -236,6 +236,28 @@ describe('spots', () => {
     expect(screen.getByText('Cabinet')).toBeTruthy();
   });
 
+  it('names the outer spot of an inner one, and lists it right after', async () => {
+    (listSpots as jest.Mock).mockResolvedValue([
+      { id: 's1', category_id: 'c1', parent_id: null, name: 'Fridge' },
+      { id: 's4', category_id: 'c1', parent_id: 's1', name: 'Fruit drawer' },
+      { id: 's2', category_id: 'c1', parent_id: null, name: 'Pantry' },
+      { id: 's5', category_id: 'c1', parent_id: 's1', name: 'Vegetable drawer' },
+    ]);
+    await renderScreen({ categoryId: 'c1', spotId: 's5' });
+    expect(screen.getAllByText(/^(No spot|Fridge.*|Pantry|.*drawer)$/).map((label) => label.props.children)).toEqual([
+      'No spot',
+      'Fridge',
+      'Fridge > Fruit drawer',
+      'Fridge > Vegetable drawer',
+      'Pantry',
+    ]);
+    expect(isChosen('Fridge > Vegetable drawer')).toBe(true);
+    await fireEvent.press(screen.getByText('Fridge > Fruit drawer'));
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'Apples');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(createItem).toHaveBeenCalledWith(expect.objectContaining({ category_id: 'c1', spot_id: 's4' }));
+  });
+
   // Another member's change arriving while the form is open.
   async function receive(client: QueryClient, { items, spots }: { items?: object[]; spots?: object[] }) {
     if (items) (listItems as jest.Mock).mockResolvedValue(items);

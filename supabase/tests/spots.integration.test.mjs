@@ -50,6 +50,63 @@ test('app version 1.0.0 can rename and move an item that is in a spot', async ()
   assert.deepEqual(await place(), { name: 'Large eggs', category_id: bathroom.id, spot_id: null });
 });
 
+test('spots stay one level deep when two members make changes at the same moment', async () => {
+  const { owner, editor, householdId, kitchen } = await householdWithSpot();
+  const spots = () => editor.client.from('spots');
+  const row = { household_id: householdId, category_id: kitchen.id };
+  const putInside = (member, id, parentId) =>
+    member.client.from('spots').update({ parent_id: parentId }).eq('id', id).select('id').single();
+
+  for (let round = 0; round < 5; round++) {
+    const [a, b] = await ok(
+      spots().insert([{ ...row, name: `A${round}` }, { ...row, name: `B${round}` }]).select(),
+    );
+    // One puts a new spot in A while the other puts A in B. Either is fine, but not both.
+    const results = await Promise.all([
+      owner.client.from('spots').insert({ ...row, name: 'Inner', parent_id: a.id }).select().single(),
+      putInside(editor, a.id, b.id),
+    ]);
+    assert.deepEqual(results.map(({ error }) => error?.code).filter(Boolean), ['23503']);
+
+    // Each puts one spot inside the other.
+    const [c, d] = await ok(
+      spots().insert([{ ...row, name: `C${round}` }, { ...row, name: `D${round}` }]).select(),
+    );
+    await Promise.all([putInside(owner, c.id, d.id), putInside(editor, d.id, c.id)]);
+    const nested = await ok(spots().select('id').in('id', [c.id, d.id]).not('parent_id', 'is', null));
+    assert.ok(nested.length <= 1, 'two spots ended up inside each other');
+  }
+});
+
+test('deleting a spot moves its contents up, or changes nothing and says which name is taken', async () => {
+  const { editor, householdId, kitchen, fridge, eggs } = await householdWithSpot();
+  const add = (name, parentId) =>
+    ok(
+      editor.client
+        .from('spots')
+        .insert({ household_id: householdId, category_id: kitchen.id, name, parent_id: parentId })
+        .select()
+        .single(),
+    );
+  const drawer = await add('Drawer', fridge.id);
+  const otherDrawer = await add('Drawer', null);
+  const deleteFridge = () => editor.client.from('spots').delete().eq('id', fridge.id).select('id');
+  const places = async () => ({
+    eggs: (await ok(editor.client.from('items').select('spot_id').eq('id', eggs.id).single())).spot_id,
+    drawer: (await ok(editor.client.from('spots').select('parent_id').eq('id', drawer.id).single())).parent_id,
+  });
+
+  // The app shows the name in "details".
+  const { error } = await deleteFridge();
+  assert.equal(error.message, 'spot_name_taken');
+  assert.equal(error.details, 'Drawer');
+  assert.deepEqual(await places(), { eggs: fridge.id, drawer: fridge.id });
+
+  await ok(editor.client.from('spots').update({ name: 'Cutlery' }).eq('id', otherDrawer.id));
+  assert.equal((await ok(deleteFridge())).length, 1);
+  assert.deepEqual(await places(), { eggs: null, drawer: null });
+});
+
 test('members hear about changes to spots', async (t) => {
   const { owner, editor, householdId, fridge } = await householdWithSpot();
   t.after(async () => {

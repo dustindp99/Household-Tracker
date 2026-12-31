@@ -14,6 +14,7 @@ import {
   listCategories,
   listItems,
   listSpots,
+  nestSpots,
   parseCount,
   type Spot,
   type TrackingType,
@@ -172,7 +173,10 @@ function ItemForm(props: {
           <ChoiceChips
             options={[
               { value: NO_SPOT, label: 'No spot' },
-              ...categorySpots.map((spot) => ({ value: spot.id, label: spot.name })),
+              ...nestSpots(categorySpots).flatMap(({ spot, innerSpots }) => [
+                { value: spot.id, label: spot.name },
+                ...innerSpots.map((inner) => ({ value: inner.id, label: `${spot.name} > ${inner.name}` })),
+              ]),
             ]}
             selected={spotId ?? NO_SPOT}
             onSelect={(value) => choosePlace({ categoryId, spotId: value === NO_SPOT ? null : value })}
