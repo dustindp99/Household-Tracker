@@ -34,6 +34,8 @@ const STOCK_OPTIONS: { value: 'yes' | 'no'; label: string }[] = [
 
 const NO_SPOT = 'none';
 
+type Place = { categoryId: string; spotId: string | null };
+
 function ItemForm(props: {
   householdId: string;
   categories: Category[];
@@ -45,8 +47,7 @@ function ItemForm(props: {
   const { householdId, categories, item } = props;
   const queryClient = useQueryClient();
   const [name, setName] = useState(item?.name ?? '');
-  const [categoryId, setCategoryId] = useState(item?.category_id ?? props.initialCategoryId);
-  const [chosenSpotId, setChosenSpotId] = useState(item ? item.spot_id : (props.initialSpotId ?? null));
+  const [chosenPlace, setChosenPlace] = useState<Place | null>(null);
   const [trackingType, setTrackingType] = useState<TrackingType>(item?.tracking_type ?? 'counter');
   const [quantity, setQuantity] = useState(item?.quantity?.toString() ?? '0');
   const [inStock, setInStock] = useState<'yes' | 'no'>(item?.in_stock === false ? 'no' : 'yes');
@@ -55,9 +56,16 @@ function ItemForm(props: {
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
+  // Until someone chooses a place here, the form follows the item's own, which another member can
+  // change while it's open.
+  const startingPlace: Place = item
+    ? { categoryId: item.category_id, spotId: item.spot_id }
+    : { categoryId: props.initialCategoryId, spotId: props.initialSpotId ?? null };
+  const place = chosenPlace ?? startingPlace;
+  const { categoryId } = place;
   const categorySpots = props.spots.filter((spot) => spot.category_id === categoryId);
   // Another member can delete the chosen spot while this form is open.
-  const spotId = categorySpots.some((spot) => spot.id === chosenSpotId) ? chosenSpotId : null;
+  const spotId = categorySpots.some((spot) => spot.id === place.spotId) ? place.spotId : null;
 
   const isCounter = trackingType === 'counter';
   const parsedQuantity = parseCount(quantity);
@@ -67,10 +75,15 @@ function ItemForm(props: {
   // An item that's out is already on the grocery list, so "running low" only applies to one you have.
   const wouldBeOut = isCounter ? parsedQuantity === 0 : inStock === 'no';
 
+  function choosePlace(next: Place) {
+    if (next.categoryId === categoryId && next.spotId === spotId) return;
+    const isBackToStart =
+      next.categoryId === startingPlace.categoryId && next.spotId === startingPlace.spotId;
+    setChosenPlace(isBackToStart ? null : next);
+  }
+
   function chooseCategory(id: string) {
-    if (id === categoryId) return;
-    setCategoryId(id);
-    setChosenSpotId(null);
+    if (id !== categoryId) choosePlace({ categoryId: id, spotId: null });
   }
 
   async function run(action: () => Promise<void>) {
@@ -107,12 +120,12 @@ function ItemForm(props: {
       );
     }
 
-    const changes: ItemChanges = {
-      name,
-      category_id: categoryId,
-      spot_id: spotId,
-      low_threshold: lowThreshold,
-    };
+    const changes: ItemChanges = { name, low_threshold: lowThreshold };
+    // Sent as a pair, and only if chosen here, so saving a rename can't undo another member's move.
+    if (chosenPlace) {
+      changes.category_id = categoryId;
+      changes.spot_id = spotId;
+    }
     // Stock is left out unless edited here, so saving a rename can't overwrite another member's update.
     if (isCounter && parsedQuantity !== item.quantity) {
       changes.quantity = parsedQuantity;
@@ -162,7 +175,7 @@ function ItemForm(props: {
               ...categorySpots.map((spot) => ({ value: spot.id, label: spot.name })),
             ]}
             selected={spotId ?? NO_SPOT}
-            onSelect={(value) => setChosenSpotId(value === NO_SPOT ? null : value)}
+            onSelect={(value) => choosePlace({ categoryId, spotId: value === NO_SPOT ? null : value })}
           />
         </View>
       )}

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -288,5 +288,76 @@ describe('spots', () => {
     (listSpots as jest.Mock).mockResolvedValue([]);
     await renderAs('viewer', undefined, fridgeItems);
     expect(await screen.findByText('Milk')).toBeTruthy();
+  });
+
+  describe('when they are missing', () => {
+    const spotsFailed = /Spots couldn't be loaded/;
+    afterEach(() => onlineManager.setOnline(true));
+
+    it('shows saved items when offline, as just after updating from 1.0.0', async () => {
+      mockIsOnline = false;
+      onlineManager.setOnline(false);
+      const client = testClient();
+      const save = (key: string[], load: unknown, data: unknown) => {
+        (load as jest.Mock).mockResolvedValue(data);
+        client.setQueryData(['households', 'h1', ...key], data);
+      };
+      save([], getHousehold, { id: 'h1', name: 'Home' });
+      save(['members'], listMembers, [{ user_id: 'me', role: 'editor' }]);
+      save(['categories'], listCategories, [{ id: 'c1', name: 'Kitchen' }]);
+      // Saved by 1.0.0, so there's no spot_id.
+      save(['items'], listItems, [
+        { ...stock, id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6 },
+      ]);
+      await render(
+        <QueryClientProvider client={client}>
+          <InventoryScreen />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText('Eggs')).toBeTruthy();
+      expect(screen.getByText(/You're offline/)).toBeTruthy();
+      expect(screen.queryByText(spotsFailed)).toBeNull();
+
+      // Back online, the items stay on screen until the spots arrive.
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      mockIsOnline = true;
+      await act(async () => onlineManager.setOnline(true));
+      expect(listSpots).toHaveBeenCalled();
+      expect(screen.getByText('Eggs')).toBeTruthy();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText('Fridge, Empty')).toBeTruthy();
+    });
+
+    it('shows items and says so when spots fail to load, and keeps them while retrying', async () => {
+      (listSpots as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+      const client = await renderAs('editor', undefined, fridgeItems);
+      expect(await screen.findByText('Milk')).toBeTruthy();
+      expect(screen.getByText(spotsFailed)).toBeTruthy();
+
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await act(async () => {
+        client.invalidateQueries({ queryKey: ['households', 'h1', 'spots'] });
+      });
+      expect(screen.getByText('Milk')).toBeTruthy();
+      expect(screen.getByText(spotsFailed)).toBeTruthy();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText(closedFridge)).toBeTruthy();
+      expect(screen.queryByText('Milk')).toBeNull();
+      expect(screen.queryByText(spotsFailed)).toBeNull();
+    });
+
+    it('waits for the first load instead of showing items that then move', async () => {
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await renderAs('editor', undefined, fridgeItems);
+      await act(async () => {});
+      expect(listItems).toHaveBeenCalled();
+      expect(screen.queryByText('Milk')).toBeNull();
+      expect(screen.queryByText('Eggs')).toBeNull();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText(closedFridge)).toBeTruthy();
+    });
   });
 });

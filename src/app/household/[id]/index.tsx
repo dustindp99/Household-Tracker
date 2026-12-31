@@ -52,6 +52,13 @@ export default function InventoryScreen() {
   const spots = useQuery({ queryKey: ['households', id, 'spots'], queryFn: () => listSpots(id) });
   const items = useQuery({ queryKey: ['households', id, 'items'], queryFn: () => listItems(id) });
   const [openSpots, setOpenSpots] = useState<string[]>([]);
+  // Spots can be missing while everything else is saved, such as offline just after updating from
+  // a version without them. Then items are shown without spots, and stay shown while it retries.
+  const [showWithoutSpots, setShowWithoutSpots] = useState(false);
+  const spotsFailed = !spots.data && spots.isFetched;
+  if (!showWithoutSpots && !spots.data && (spotsFailed || spots.fetchStatus === 'paused')) {
+    setShowWithoutSpots(true);
+  }
   const stock = useStockChange(id);
   const isOnline = useIsOnline();
 
@@ -93,7 +100,13 @@ export default function InventoryScreen() {
   );
 
   // A failed refresh leaves the last good data in place, so only show an error if there's nothing to show.
-  if (household.data === undefined || !members.data || !categories.data || !spots.data || !items.data) {
+  if (
+    household.data === undefined ||
+    !members.data ||
+    !categories.data ||
+    !items.data ||
+    (!spots.data && !showWithoutSpots)
+  ) {
     return (
       <MessageScreen>
         {header}
@@ -114,7 +127,7 @@ export default function InventoryScreen() {
   const toBuy = items.data.filter((item) => itemStatus(item) !== 'ok').length;
   const memberCount = members.data.length;
   const allItems = items.data;
-  const allSpots = spots.data;
+  const allSpots = spots.data ?? [];
 
   const renderItem = (item: Item) => (
     <Row key={item.id}>
@@ -244,6 +257,9 @@ export default function InventoryScreen() {
       </View>
 
       {offlineBanner}
+      {isOnline && spotsFailed && (
+        <Banner icon="alert-circle">Spots couldn't be loaded, so items are shown without them.</Banner>
+      )}
 
       {categories.data.length > 0 && (
         <View style={styles.actions}>

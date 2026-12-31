@@ -101,6 +101,40 @@ delete from spots where id = pg_temp.val('fridge');
 select pg_temp.login('b');
 select is((select name from spots where id = pg_temp.val('fridge')), 'Fridge', 'outsider cannot rename or delete a spot');
 
+-- Former members lose access
+select pg_temp.login('a');
+insert into ctx select 'code_f', (create_invite(pg_temp.val('h'), 'editor')).code;
+select pg_temp.login('d');
+select join_household((select value from ctx where key = 'code_f'), 'Dan');
+select is((select count(*) from spots where household_id = pg_temp.val('h')), 4::bigint, 'someone who joins can read spots');
+select leave_household(pg_temp.val('h'));
+select is((select count(*) from spots where household_id = pg_temp.val('h')), 0::bigint, 'former member sees no spots');
+select throws_ok(format($$insert into spots (household_id, category_id, name) values (%L, %L, 'Nope')$$, pg_temp.val('h'), pg_temp.val('kitchen')), '42501', null, 'former member cannot add a spot');
+update spots set name = 'Nope' where id = pg_temp.val('fridge');
+delete from spots where id = pg_temp.val('cupboard');
+select pg_temp.login('b');
+select is((select name from spots where id = pg_temp.val('fridge')), 'Fridge', 'former member cannot rename a spot');
+select is((select count(*) from spots where id = pg_temp.val('cupboard')), 1::bigint, 'or delete one');
+
+-- Signed-out people have no access at all
+reset role;
+grant all on ctx to anon;
+grant execute on all functions in schema pg_temp to anon;
+select set_config('request.jwt.claims', '{"role": "anon"}', true);
+set local role anon;
+select throws_ok('select * from spots', '42501', 'permission denied for table spots', 'signed-out people cannot read spots');
+select throws_ok(format($$insert into spots (household_id, category_id, name) values (%L, %L, 'Nope')$$, pg_temp.val('h'), pg_temp.val('kitchen')), '42501', 'permission denied for table spots', 'or add one');
+select throws_ok($$update spots set name = 'Nope'$$, '42501', 'permission denied for table spots', 'or rename one');
+select throws_ok('delete from spots', '42501', 'permission denied for table spots', 'or delete one');
+set local role authenticated;
+select pg_temp.login('b');
+
+-- Live sync. Messages can't be read back here, so this checks the trigger that sends them.
+select is(
+  (select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'public.spots'::regclass and tgname = 'announce_change' and tgenabled = 'O'),
+  'CREATE TRIGGER announce_change AFTER INSERT OR DELETE OR UPDATE ON public.spots FOR EACH ROW EXECUTE FUNCTION private.announce_change()',
+  'every change to spots is announced');
+
 -- An import restocks an item without moving it
 select apply_import(pg_temp.val('h'), jsonb_build_array(jsonb_build_object('item_id', pg_temp.val('eggs'), 'quantity', 2)));
 select is((select spot_id from items where id = pg_temp.val('eggs')), pg_temp.val('fridge'), 'an imported item stays in its spot');

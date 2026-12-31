@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import ItemScreen from '@/app/household/[id]/item';
@@ -44,6 +44,7 @@ async function renderScreen(params: Record<string, string>) {
     </QueryClientProvider>,
   );
   await screen.findByLabelText('Item name');
+  return client;
 }
 
 beforeEach(() => {
@@ -104,14 +105,12 @@ it.each([
   expect(createItem).not.toHaveBeenCalled();
 });
 
-it('leaves stock out of the update when only the name changed', async () => {
+it('leaves stock, category and spot out of the update when only the name changed', async () => {
   await renderScreen({ itemId: 'i1' });
   await fireEvent.changeText(screen.getByLabelText('Item name'), 'Free-range eggs');
   await fireEvent.press(screen.getByText('Save'));
   expect(updateItem).toHaveBeenCalledWith('i1', {
     name: 'Free-range eggs',
-    category_id: 'c1',
-    spot_id: null,
     low_threshold: 2,
   });
 });
@@ -123,7 +122,7 @@ it('includes the quantity when it was edited, and can move categories', async ()
   await fireEvent.press(screen.getByText('Save'));
   expect(updateItem).toHaveBeenCalledWith(
     'i1',
-    expect.objectContaining({ quantity: 12, category_id: 'c2' }),
+    expect.objectContaining({ quantity: 12, category_id: 'c2', spot_id: null }),
   );
 });
 
@@ -203,7 +202,10 @@ describe('spots', () => {
     expect(isChosen('Fridge')).toBe(true);
     await fireEvent.press(screen.getByText(choice));
     await fireEvent.press(screen.getByText('Save'));
-    expect(updateItem).toHaveBeenCalledWith('i1', expect.objectContaining({ spot_id: spotId }));
+    expect(updateItem).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ category_id: 'c1', spot_id: spotId }),
+    );
   });
 
   it('clears the spot when the category changes, even if it is changed back', async () => {
@@ -234,11 +236,73 @@ describe('spots', () => {
     expect(screen.getByText('Cabinet')).toBeTruthy();
   });
 
-  it('saves without a spot that has since been deleted', async () => {
-    (listItems as jest.Mock).mockResolvedValue([{ ...eggs, spot_id: 'gone' }]);
+  // Another member's change arriving while the form is open.
+  async function receive(client: QueryClient, { items, spots }: { items?: object[]; spots?: object[] }) {
+    if (items) (listItems as jest.Mock).mockResolvedValue(items);
+    if (spots) (listSpots as jest.Mock).mockResolvedValue(spots);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['households', 'h1'] });
+      // React Query tells the screen about new data just after the request finishes.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  it.each([
+    ['into a spot', null, { spot_id: 's1' }, 'Fridge'],
+    ['out of its spot', 's1', { spot_id: null }, 'No spot'],
+    ['to another category', 's1', { category_id: 'c2', spot_id: 's3' }, 'Cabinet'],
+  ])('does not undo another member moving the item %s', async (_, spotId, move, nowIn) => {
+    (listItems as jest.Mock).mockResolvedValue([{ ...eggs, spot_id: spotId }]);
+    const client = await renderScreen({ itemId: 'i1' });
+    await receive(client, { items: [{ ...eggs, ...move }] });
+    expect(isChosen(nowIn)).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'Large eggs');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(updateItem).toHaveBeenCalledWith('i1', { name: 'Large eggs', low_threshold: 2 });
+  });
+
+  it('saves the place chosen here even if another member moved the item', async () => {
+    const client = await renderScreen({ itemId: 'i1' });
+    await fireEvent.press(screen.getByText('Pantry'));
+    await receive(client, { items: [{ ...eggs, category_id: 'c2', spot_id: 's3' }] });
+    expect(isChosen('Pantry')).toBe(true);
+    await fireEvent.press(screen.getByText('Save'));
+    expect(updateItem).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ category_id: 'c1', spot_id: 's2' }),
+    );
+  });
+
+  it('sends no place when the choice is changed back', async () => {
+    (listItems as jest.Mock).mockResolvedValue([{ ...eggs, spot_id: 's1' }]);
     await renderScreen({ itemId: 'i1' });
+    await fireEvent.press(screen.getByText('Pantry'));
+    await fireEvent.press(screen.getByText('Fridge'));
+    await fireEvent.press(screen.getByText('Save'));
+    expect(updateItem).toHaveBeenCalledWith('i1', { name: 'Eggs', low_threshold: 2 });
+  });
+
+  const withoutPantry = [{ id: 's1', category_id: 'c1', name: 'Fridge' }];
+
+  it('saves without a chosen spot that has since been deleted', async () => {
+    (listItems as jest.Mock).mockResolvedValue([{ ...eggs, spot_id: 's1' }]);
+    const client = await renderScreen({ itemId: 'i1' });
+    await fireEvent.press(screen.getByText('Pantry'));
+    await receive(client, { spots: withoutPantry });
     expect(isChosen('No spot')).toBe(true);
     await fireEvent.press(screen.getByText('Save'));
-    expect(updateItem).toHaveBeenCalledWith('i1', expect.objectContaining({ spot_id: null }));
+    expect(updateItem).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ category_id: 'c1', spot_id: null }),
+    );
+  });
+
+  it('adds an item without a spot that has since been deleted', async () => {
+    const client = await renderScreen({ categoryId: 'c1', spotId: 's2' });
+    await receive(client, { spots: withoutPantry });
+    expect(isChosen('No spot')).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'Rice');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(createItem).toHaveBeenCalledWith(expect.objectContaining({ category_id: 'c1', spot_id: null }));
   });
 });
