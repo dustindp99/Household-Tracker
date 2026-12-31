@@ -229,5 +229,26 @@ select is(
     where household_id = pg_temp.val('empty')), (now() at time zone 'UTC')::date,
   'and its summary still counts as sent for today');
 
+-- A summary that is switched off isn't sent. The owner's is due again, with the same items out as before,
+-- so the setting is the only thing holding it back. Switching it on at the end shows that.
+update summary_settings set enabled = false, last_sent_on = null where member_id = pg_temp.member('a');
+set local role service_role;
+select is_empty(
+  $$select household_name, out_items, low_items from claim_due_summaries()
+    where pg_temp.is_test_user(user_id)$$,
+  'a summary that is switched off is not sent, even when it is due and has something to report');
+reset role;
+select is(
+  (select last_sent_on from summary_settings where member_id = pg_temp.member('a')), null::date,
+  'and it is not marked as sent');
+update summary_settings set enabled = true where member_id = pg_temp.member('a');
+set local role service_role;
+select results_eq(
+  $$select right(user_id::text, 1), household_name, out_items, low_items from claim_due_summaries()
+    where pg_temp.is_test_user(user_id)$$,
+  $$values ('a', 'Home', array['Brown eggs', 'Soap'], '{}'::text[])$$,
+  'the same summary is sent once it is switched on');
+reset role;
+
 select * from finish();
 rollback;
