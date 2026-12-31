@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import InventoryScreen from '@/app/household/[id]';
 import { getHousehold, listMembers } from '@/lib/households';
-import { adjustQuantity, listCategories, listItems, setInStock } from '@/lib/items';
+import { adjustQuantity, listCategories, listItems, listSpots, setInStock } from '@/lib/items';
 
 let mockIsOnline = true;
 
@@ -27,6 +28,7 @@ jest.mock('@/lib/items', () => ({
   adjustQuantity: jest.fn(),
   listCategories: jest.fn(),
   listItems: jest.fn(),
+  listSpots: jest.fn(),
   setInStock: jest.fn(),
 }));
 jest.mock('@/lib/useHouseholdSync', () => ({ useHouseholdSync: jest.fn() }));
@@ -35,6 +37,7 @@ jest.mock('@/lib/useIsOnline', () => ({ useIsOnline: () => mockIsOnline }));
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsOnline = true;
+  (listSpots as jest.Mock).mockResolvedValue([]);
 });
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -49,6 +52,7 @@ const stock = { quantity: null, in_stock: null, low_threshold: null, marked_low:
 async function renderAs(
   role: string | null,
   categories = [{ id: 'c1', name: 'Kitchen' }, { id: 'c2', name: 'Bathroom' }],
+  moreItems: object[] = [],
 ) {
   (getHousehold as jest.Mock).mockResolvedValue({ id: 'h1', name: 'Home' });
   (listMembers as jest.Mock).mockResolvedValue(role ? [{ user_id: 'me', role }] : []);
@@ -65,6 +69,7 @@ async function renderAs(
       quantity: 1,
       low_threshold: 1,
     },
+    ...moreItems,
   ]);
   const client = testClient();
   await render(
@@ -199,4 +204,160 @@ it('turns off changes while offline but keeps showing stock', async () => {
   expect(screen.getByText(/You're offline/)).toBeTruthy();
   expect(screen.queryByLabelText('Add one Eggs')).toBeNull();
   expect(screen.queryByText('Add category')).toBeNull();
+});
+
+describe('spots', () => {
+  const inFridge = { ...stock, category_id: 'c1', spot_id: 's1', tracking_type: 'counter' };
+  const fridgeItems = [
+    { ...inFridge, id: 'i4', name: 'Milk', quantity: 1, low_threshold: 1 },
+    { ...inFridge, id: 'i5', name: 'Butter', quantity: 0 },
+    { ...inFridge, id: 'i6', name: 'Yogurt', quantity: 5 },
+  ];
+  const closedFridge = 'Fridge, 3 items, 1 low, 1 out';
+
+  beforeEach(() => {
+    (listSpots as jest.Mock).mockResolvedValue([
+      { id: 's1', category_id: 'c1', name: 'Fridge' },
+      { id: 's2', category_id: 'c1', name: 'Pantry' },
+    ]);
+  });
+
+  it('starts closed, with counts in words, and lists other items directly', async () => {
+    await renderAs('editor', undefined, fridgeItems);
+    expect((await screen.findByLabelText(closedFridge)).props.accessibilityState.expanded).toBe(false);
+    expect(screen.getByText('3 items')).toBeTruthy();
+    expect(screen.getByText('1 low')).toBeTruthy();
+    expect(screen.getByText('1 out')).toBeTruthy();
+    expect(screen.queryByText('Milk')).toBeNull();
+    expect(screen.getByText('Eggs')).toBeTruthy();
+    expect(screen.getByLabelText('Grocery list, 4 to buy')).toBeTruthy();
+  });
+
+  it('shows and hides its items when pressed', async () => {
+    await renderAs('editor', undefined, fridgeItems);
+    await fireEvent.press(await screen.findByLabelText(closedFridge));
+    expect(screen.getByLabelText(closedFridge).props.accessibilityState.expanded).toBe(true);
+    expect(screen.getByLabelText('Add one Milk')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(closedFridge));
+    expect(screen.queryByText('Milk')).toBeNull();
+  });
+
+  it('shows a spot with no items as empty, without counts', async () => {
+    await renderAs('editor');
+    await fireEvent.press(await screen.findByLabelText('Pantry, Empty'));
+    expect(screen.getByText('No items yet.')).toBeTruthy();
+    expect(screen.queryByText(/^0 /)).toBeNull();
+  });
+
+  it('adds items and spots in the right place', async () => {
+    await renderAs('editor', undefined, fridgeItems);
+    await fireEvent.press(await screen.findByLabelText(closedFridge));
+    await fireEvent.press(screen.getByLabelText('Add item to Fridge in Kitchen'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/household/[id]/item',
+      params: { id: 'h1', categoryId: 'c1', spotId: 's1' },
+    });
+    await fireEvent.press(screen.getByLabelText('Edit Fridge in Kitchen'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/household/[id]/spot',
+      params: { id: 'h1', spotId: 's1' },
+    });
+    await fireEvent.press(screen.getByLabelText('Add spot to Bathroom'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/household/[id]/spot',
+      params: { id: 'h1', categoryId: 'c2' },
+    });
+  });
+
+  it.each([
+    ['a viewer', 'viewer', true],
+    ['an editor who is offline', 'editor', false],
+  ])('can be opened but not changed by %s', async (_, role, online) => {
+    mockIsOnline = online;
+    await renderAs(role, undefined, fridgeItems);
+    await fireEvent.press(await screen.findByLabelText(closedFridge));
+    expect(screen.getByText('Yogurt')).toBeTruthy();
+    expect(screen.getByText('5')).toBeTruthy();
+    expect(screen.queryByLabelText('Add one Yogurt')).toBeNull();
+    expect(screen.queryByText('Add item')).toBeNull();
+    expect(screen.queryByText('Add spot')).toBeNull();
+    expect(screen.queryByText('Edit')).toBeNull();
+  });
+
+  it('lists an item in its category if its spot was just deleted', async () => {
+    (listSpots as jest.Mock).mockResolvedValue([]);
+    await renderAs('viewer', undefined, fridgeItems);
+    expect(await screen.findByText('Milk')).toBeTruthy();
+  });
+
+  describe('when they are missing', () => {
+    const spotsFailed = /Spots couldn't be loaded/;
+    afterEach(() => onlineManager.setOnline(true));
+
+    it('shows saved items when offline, as just after updating from 1.0.0', async () => {
+      mockIsOnline = false;
+      onlineManager.setOnline(false);
+      const client = testClient();
+      const save = (key: string[], load: unknown, data: unknown) => {
+        (load as jest.Mock).mockResolvedValue(data);
+        client.setQueryData(['households', 'h1', ...key], data);
+      };
+      save([], getHousehold, { id: 'h1', name: 'Home' });
+      save(['members'], listMembers, [{ user_id: 'me', role: 'editor' }]);
+      save(['categories'], listCategories, [{ id: 'c1', name: 'Kitchen' }]);
+      // Saved by 1.0.0, so there's no spot_id.
+      save(['items'], listItems, [
+        { ...stock, id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6 },
+      ]);
+      await render(
+        <QueryClientProvider client={client}>
+          <InventoryScreen />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText('Eggs')).toBeTruthy();
+      expect(screen.getByText(/You're offline/)).toBeTruthy();
+      expect(screen.queryByText(spotsFailed)).toBeNull();
+
+      // Back online, the items stay on screen until the spots arrive.
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      mockIsOnline = true;
+      await act(async () => onlineManager.setOnline(true));
+      expect(listSpots).toHaveBeenCalled();
+      expect(screen.getByText('Eggs')).toBeTruthy();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText('Fridge, Empty')).toBeTruthy();
+    });
+
+    it('shows items and says so when spots fail to load, and keeps them while retrying', async () => {
+      (listSpots as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+      const client = await renderAs('editor', undefined, fridgeItems);
+      expect(await screen.findByText('Milk')).toBeTruthy();
+      expect(screen.getByText(spotsFailed)).toBeTruthy();
+
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await act(async () => {
+        client.invalidateQueries({ queryKey: ['households', 'h1', 'spots'] });
+      });
+      expect(screen.getByText('Milk')).toBeTruthy();
+      expect(screen.getByText(spotsFailed)).toBeTruthy();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText(closedFridge)).toBeTruthy();
+      expect(screen.queryByText('Milk')).toBeNull();
+      expect(screen.queryByText(spotsFailed)).toBeNull();
+    });
+
+    it('waits for the first load instead of showing items that then move', async () => {
+      let finishLoading = (_: object[]) => {};
+      (listSpots as jest.Mock).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await renderAs('editor', undefined, fridgeItems);
+      await act(async () => {});
+      expect(listItems).toHaveBeenCalled();
+      expect(screen.queryByText('Milk')).toBeNull();
+      expect(screen.queryByText('Eggs')).toBeNull();
+      await act(async () => finishLoading([{ id: 's1', category_id: 'c1', name: 'Fridge' }]));
+      expect(await screen.findByLabelText(closedFridge)).toBeTruthy();
+    });
+  });
 });

@@ -3,6 +3,7 @@ import type { MemberRole } from './households';
 import { supabase } from './supabase';
 
 export type Category = Database['public']['Tables']['categories']['Row'];
+export type Spot = Database['public']['Tables']['spots']['Row'];
 export type Item = Database['public']['Tables']['items']['Row'];
 export type TrackingType = Database['public']['Enums']['tracking_type'];
 
@@ -50,6 +51,17 @@ export function groceryList(categories: Category[], items: Item[]): GrocerySecti
     .filter((section) => section.items.length > 0);
 }
 
+// How many items in a closed spot need attention, so nothing in it goes unnoticed.
+export function countStatuses(items: Item[]): Record<ItemStatus, number> {
+  const counts = { out: 0, low: 0, ok: 0 };
+  for (const item of items) counts[itemStatus(item)] += 1;
+  return counts;
+}
+
+export function formatItemCount(count: number): string {
+  return count === 1 ? '1 item' : `${count} items`;
+}
+
 export function formatStock(item: Pick<Item, 'tracking_type' | 'quantity' | 'in_stock'>): string {
   if (item.tracking_type === 'counter') {
     return String(item.quantity);
@@ -70,6 +82,16 @@ export async function listCategories(householdId: string) {
     .select('*')
     .eq('household_id', householdId)
     .order('sort_order')
+    .order('name');
+  if (error) throw error;
+  return data;
+}
+
+export async function listSpots(householdId: string) {
+  const { data, error } = await supabase
+    .from('spots')
+    .select('*')
+    .eq('household_id', householdId)
     .order('name');
   if (error) throw error;
   return data;
@@ -108,9 +130,34 @@ export async function deleteCategory(id: string) {
   requireChange(data);
 }
 
+export async function createSpot(householdId: string, categoryId: string, name: string) {
+  const { error } = await supabase
+    .from('spots')
+    .insert({ household_id: householdId, category_id: categoryId, name: name.trim() });
+  if (error) throw error;
+}
+
+export async function renameSpot(id: string, name: string) {
+  const { data, error } = await supabase
+    .from('spots')
+    .update({ name: name.trim() })
+    .eq('id', id)
+    .select('id');
+  if (error) throw error;
+  requireChange(data);
+}
+
+// The database keeps the spot's items and moves them back to the category.
+export async function deleteSpot(id: string) {
+  const { data, error } = await supabase.from('spots').delete().eq('id', id).select('id');
+  if (error) throw error;
+  requireChange(data);
+}
+
 export type NewItem = {
   household_id: string;
   category_id: string;
+  spot_id: string | null;
   name: string;
   tracking_type: TrackingType;
   quantity: number | null;
@@ -125,7 +172,7 @@ export async function createItem(item: NewItem) {
 }
 
 export type ItemChanges = Partial<
-  Pick<Item, 'category_id' | 'name' | 'quantity' | 'in_stock' | 'low_threshold' | 'marked_low'>
+  Pick<Item, 'category_id' | 'spot_id' | 'name' | 'quantity' | 'in_stock' | 'low_threshold' | 'marked_low'>
 >;
 
 export async function updateItem(id: string, changes: ItemChanges) {

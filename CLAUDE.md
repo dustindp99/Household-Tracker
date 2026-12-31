@@ -7,7 +7,8 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - **Household**: a shared group. Family members or roommates join a household.
 - **Members**: users who belong to a household and share its inventory. A person can belong to several households, with a separate display name and role in each.
 - **Categories**: each household has subcategories such as Kitchen and Bathroom.
-- **Items**: belong to a category and are tracked in one of two ways:
+- **Spots**: optional places inside a category, such as Pantry or Fridge in Kitchen.
+- **Items**: belong to a category, can be kept in one of its spots, and are tracked in one of two ways:
   - **Counter**: a quantity, e.g. "Eggs: 6"
   - **Yes/No**: simply have it or don't, e.g. "Dish soap: yes"
 
@@ -31,6 +32,8 @@ A cross-platform mobile app (iOS + Android) that lets a household keep track of 
 - Grocery list: derived from items that are out or low. To put something on it, add the item as empty or low. Checking an item off restocks it (counters ask how many were bought, in a field that starts empty). It opens from a button on the household screen and groups items by category, out before low.
 - Import: starts from the grocery list screen. Each line's quantity is a number at its start or end ("2 milk", "milk x2", "eggs (12)"), else 1; units like "2 lb" are ignored and count as 1; all editable in review. In review, an unmatched line can be pointed at an existing item, added as a new item, or skipped (the default). When a member picks the item for a line by hand, the household remembers that text as an alias of the item for future imports. An import is applied all at once or not at all.
 - Categories and items: households start with no categories. Deleting a category deletes its items, after a warning. Item names are unique within a category. An item's tracking type is fixed once created.
+- Spots: owners and editors add, rename and delete them; viewers can see them. A spot belongs to one category for good, and its name is unique there. An item can be in one spot of its own category, or none; item names stay unique within the category, whichever spot they're in. On the household screen spots come before the category's other items, listed by name, and start closed, showing how many items they hold and how many are low or out. Deleting a spot keeps its items and moves them back to the category; a spot with no items stays, shown as empty. The grocery list, notifications and imports ignore spots.
+- Older app versions: version 1.0.0 doesn't know about spots and moves an item by sending only its new category, so the database clears a spot that's left behind (`clear_spot_on_move`) instead of refusing the move.
 - Offline: cached data is saved on the phone and viewable, but changes need a connection.
 - Live sync: database triggers announce changes on a private Realtime channel per household (`household:<id>`). Messages carry only the table and row ID, and the app refetches through row-level security.
 - Distribution: for now a signed release APK, installed from `household.dustshop.dev/download`, whose button redirects to `household-tracker.apk` on the latest GitHub release (`npm run android:release`, then `npm run release:publish`). The release key is kept outside the repo in `~/.android-release/household-tracker/`. The Play Store comes later (it needs a closed test with 12 testers for 14 days, a privacy policy and account deletion); when moving to Play, give Google this same key so existing installs keep updating.

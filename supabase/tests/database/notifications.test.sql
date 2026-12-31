@@ -35,7 +35,8 @@ grant execute on all functions in schema pg_temp to authenticated, service_role;
 -- Status, matching itemStatus in the app
 create function pg_temp.status(tracking public.tracking_type, qty integer, have boolean, threshold integer, low boolean)
 returns text language sql as $$
-  select private.item_status(row(null, null, null, 'x', tracking, qty, have, threshold, low, now(), null)::public.items);
+  select private.item_status(jsonb_populate_record(null::public.items, jsonb_build_object(
+    'tracking_type', tracking, 'quantity', qty, 'in_stock', have, 'low_threshold', threshold, 'marked_low', low)));
 $$;
 select is(pg_temp.status('counter', 0, null, null, false), 'out', 'a counter at 0 is out');
 select is(pg_temp.status('counter', 0, null, 2, true), 'out', 'out wins over low');
