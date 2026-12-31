@@ -18,6 +18,7 @@ import {
   listCategories,
   listItems,
   listSpots,
+  nestSpots,
   type Spot,
 } from '@/lib/items';
 import { useHouseholdSync } from '@/lib/useHouseholdSync';
@@ -173,11 +174,16 @@ export default function InventoryScreen() {
     </Row>
   );
 
-  function renderSpot(spot: Spot, category: Category) {
+  function renderSpot(spot: Spot, innerSpots: Spot[], category: Category, outerSpot?: Spot) {
     const spotItems = allItems.filter((item) => item.spot_id === spot.id);
-    const counts = countStatuses(spotItems);
+    // Counts what's in the inner spots too, so nothing in them goes unnoticed.
+    const everything = allItems.filter(
+      (item) => item.spot_id === spot.id || innerSpots.some((inner) => inner.id === item.spot_id),
+    );
+    const counts = countStatuses(everything);
     const isOpen = openSpots.includes(spot.id);
-    const summary = spotItems.length === 0 ? 'Empty' : formatItemCount(spotItems.length);
+    const summary = everything.length === 0 ? 'Empty' : formatItemCount(everything.length);
+    const placeName = `${spot.name} in ${outerSpot?.name ?? category.name}`;
     const label = [
       spot.name,
       summary,
@@ -204,11 +210,13 @@ export default function InventoryScreen() {
 
         {isOpen && (
           <Group style={styles.spotContents}>
-            {spotItems.length === 0 && (
+            {spotItems.length === 0 && innerSpots.length === 0 && (
               <Row>
                 <Text style={type.hint}>No items yet.</Text>
               </Row>
             )}
+
+            {innerSpots.map((inner) => renderSpot(inner, [], category, spot))}
 
             {spotItems.map(renderItem)}
 
@@ -218,7 +226,7 @@ export default function InventoryScreen() {
                   variant="text"
                   icon="plus"
                   title="Add item"
-                  accessibilityLabel={`Add item to ${spot.name} in ${category.name}`}
+                  accessibilityLabel={`Add item to ${placeName}`}
                   onPress={() =>
                     router.push({
                       pathname: '/household/[id]/item',
@@ -226,10 +234,24 @@ export default function InventoryScreen() {
                     })
                   }
                 />
+                {!spot.parent_id && (
+                  <Button
+                    variant="text"
+                    icon="plus"
+                    title="Add spot"
+                    accessibilityLabel={`Add spot to ${placeName}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/household/[id]/spot',
+                        params: { id, categoryId: category.id, parentId: spot.id },
+                      })
+                    }
+                  />
+                )}
                 <Button
                   variant="text"
                   title="Edit"
-                  accessibilityLabel={`Edit ${spot.name} in ${category.name}`}
+                  accessibilityLabel={`Edit ${placeName}`}
                   style={styles.editSpot}
                   onPress={() =>
                     router.push({ pathname: '/household/[id]/spot', params: { id, spotId: spot.id } })
@@ -328,7 +350,7 @@ export default function InventoryScreen() {
                 </Row>
               )}
 
-              {categorySpots.map((spot) => renderSpot(spot, category))}
+              {nestSpots(categorySpots).map(({ spot, innerSpots }) => renderSpot(spot, innerSpots, category))}
 
               {looseItems.map(renderItem)}
 
@@ -465,8 +487,9 @@ const styles = StyleSheet.create({
     paddingLeft: 0,
   },
   placeActions: {
+    columnGap: 22,
     flexDirection: 'row',
-    gap: 22,
+    flexWrap: 'wrap',
     paddingRight: 16,
   },
   editSpot: {

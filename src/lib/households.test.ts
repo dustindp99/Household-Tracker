@@ -12,6 +12,15 @@ describe('errorMessage', () => {
     expect(errorMessage({ code: '23505', message: 'duplicate key' })).toMatch(/already in use/);
   });
 
+  it('says which spot to rename when deleting one would give two the same name', () => {
+    const error = { code: 'P0001', message: 'spot_name_taken', details: 'Fruit drawer' };
+    expect(errorMessage(error)).toMatch(/"Fruit drawer".*Rename one of them.*Nothing was changed/);
+  });
+
+  it('explains that something was moved or deleted meanwhile', () => {
+    expect(errorMessage({ code: '23503', message: 'violates foreign key' })).toMatch(/moved or deleted/);
+  });
+
   it('falls back to a generic message without exposing internals', () => {
     expect(errorMessage(new Error('duplicate key value violates constraint'))).toMatch(/try again/);
   });

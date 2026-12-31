@@ -197,17 +197,23 @@ isOneToOne: false
                   ]
                 },"spots": {
                   Row: {
-                    "category_id": string,"created_at": string,"household_id": string,"id": string,"name": string
+                    "category_id": string,"created_at": string,"household_id": string,"id": string,"is_inner": boolean,"name": string,"parent_id": string | null,"parent_is_inner": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id": string,"created_at"?: string,"household_id": string,"id"?: string,"name": string
+                    "category_id": string,"created_at"?: string,"household_id": string,"id"?: string,"is_inner"?: never,"name": string,"parent_id"?: string | null,"parent_is_inner"?: never
                   }
                   Update: {
-                    "category_id"?: string,"created_at"?: string,"household_id"?: string,"id"?: string,"name"?: string
+                    "category_id"?: string,"created_at"?: string,"household_id"?: string,"id"?: string,"is_inner"?: never,"name"?: string,"parent_id"?: string | null,"parent_is_inner"?: never
                   }
                   Relationships: [
                     {
+      foreignKeyName: "spots_category_id_parent_id_parent_is_inner_fkey"
+      columns: ["category_id","parent_id","parent_is_inner"]
+isOneToOne: false
+      referencedRelation: "spots"
+      referencedColumns: ["category_id","id","is_inner"]
+    },{
       foreignKeyName: "spots_household_id_category_id_fkey"
       columns: ["household_id","category_id"]
 isOneToOne: false

@@ -290,6 +290,78 @@ describe('spots', () => {
     expect(await screen.findByText('Milk')).toBeTruthy();
   });
 
+  describe('with spots inside them', () => {
+    const fruitDrawer = { id: 's3', category_id: 'c1', parent_id: 's1', name: 'Fruit drawer' };
+    const inDrawer = { ...inFridge, spot_id: 's3' };
+    const items = [
+      { ...inFridge, id: 'i4', name: 'Milk', quantity: 1, low_threshold: 1 },
+      { ...inDrawer, id: 'i5', name: 'Apples', quantity: 1, low_threshold: 1 },
+      { ...inDrawer, id: 'i6', name: 'Lemons', quantity: 0 },
+    ];
+    const outer = 'Fridge, 3 items, 2 low, 1 out';
+    const inner = 'Fruit drawer, 2 items, 1 low, 1 out';
+
+    beforeEach(() => {
+      (listSpots as jest.Mock).mockResolvedValue([
+        { id: 's1', category_id: 'c1', parent_id: null, name: 'Fridge' },
+        fruitDrawer,
+        { id: 's2', category_id: 'c1', parent_id: null, name: 'Pantry' },
+      ]);
+    });
+
+    it('counts everything inside, and shows inner spots closed when opened', async () => {
+      await renderAs('viewer', undefined, items);
+      expect(await screen.findByLabelText(outer)).toBeTruthy();
+      expect(screen.queryByText('Fruit drawer')).toBeNull();
+
+      await fireEvent.press(screen.getByLabelText(outer));
+      expect(screen.getByText('Milk')).toBeTruthy();
+      expect(screen.getByLabelText(inner).props.accessibilityState.expanded).toBe(false);
+      expect(screen.queryByText('Apples')).toBeNull();
+
+      await fireEvent.press(screen.getByLabelText(inner));
+      expect(screen.getAllByText('Apples')).toHaveLength(1);
+    });
+
+    it('adds and edits in the right place, and offers no spot inside an inner one', async () => {
+      await renderAs('editor', undefined, items);
+      await fireEvent.press(await screen.findByLabelText(outer));
+      await fireEvent.press(screen.getByLabelText('Add spot to Fridge in Kitchen'));
+      expect(router.push).toHaveBeenLastCalledWith({
+        pathname: '/household/[id]/spot',
+        params: { id: 'h1', categoryId: 'c1', parentId: 's1' },
+      });
+      await fireEvent.press(screen.getByLabelText(inner));
+      await fireEvent.press(screen.getByLabelText('Add item to Fruit drawer in Fridge'));
+      expect(router.push).toHaveBeenLastCalledWith({
+        pathname: '/household/[id]/item',
+        params: { id: 'h1', categoryId: 'c1', spotId: 's3' },
+      });
+      await fireEvent.press(screen.getByLabelText('Edit Fruit drawer in Fridge'));
+      expect(router.push).toHaveBeenLastCalledWith({
+        pathname: '/household/[id]/spot',
+        params: { id: 'h1', spotId: 's3' },
+      });
+      expect(screen.queryByLabelText(/Add spot to Fruit drawer/)).toBeNull();
+    });
+
+    it('says there are no items only when there are no inner spots either', async () => {
+      await renderAs('viewer');
+      await fireEvent.press(await screen.findByLabelText('Fridge, Empty'));
+      expect(screen.queryByText('No items yet.')).toBeNull();
+      await fireEvent.press(screen.getByLabelText('Fruit drawer, Empty'));
+      expect(screen.getByText('No items yet.')).toBeTruthy();
+    });
+
+    it('lists an inner spot in the category if the one it was in is missing', async () => {
+      (listSpots as jest.Mock).mockResolvedValue([fruitDrawer]);
+      await renderAs('viewer', undefined, items);
+      await fireEvent.press(await screen.findByLabelText(inner));
+      expect(screen.getByText('Apples')).toBeTruthy();
+      expect(screen.getByText('Milk')).toBeTruthy();
+    });
+  });
+
   describe('when they are missing', () => {
     const spotsFailed = /Spots couldn't be loaded/;
     afterEach(() => onlineManager.setOnline(true));

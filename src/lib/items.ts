@@ -58,6 +58,16 @@ export function countStatuses(items: Item[]): Record<ItemStatus, number> {
   return counts;
 }
 
+export type OuterSpot = { spot: Spot; innerSpots: Spot[] };
+
+// Spots with the ones inside them, in the order given. An inner spot whose outer one is missing, such
+// as one that was just deleted, is listed on its own so that its items still show.
+export function nestSpots(spots: Spot[]): OuterSpot[] {
+  return spots
+    .filter((spot) => !spots.some((other) => other.id === spot.parent_id))
+    .map((spot) => ({ spot, innerSpots: spots.filter((other) => other.parent_id === spot.id) }));
+}
+
 export function formatItemCount(count: number): string {
   return count === 1 ? '1 item' : `${count} items`;
 }
@@ -130,24 +140,31 @@ export async function deleteCategory(id: string) {
   requireChange(data);
 }
 
-export async function createSpot(householdId: string, categoryId: string, name: string) {
-  const { error } = await supabase
-    .from('spots')
-    .insert({ household_id: householdId, category_id: categoryId, name: name.trim() });
+export type NewSpot = {
+  household_id: string;
+  category_id: string;
+  parent_id: string | null;
+  name: string;
+};
+
+export async function createSpot(spot: NewSpot) {
+  const { error } = await supabase.from('spots').insert({ ...spot, name: spot.name.trim() });
   if (error) throw error;
 }
 
-export async function renameSpot(id: string, name: string) {
+export type SpotChanges = { name: string; parent_id?: string | null };
+
+export async function updateSpot(id: string, changes: SpotChanges) {
   const { data, error } = await supabase
     .from('spots')
-    .update({ name: name.trim() })
+    .update({ ...changes, name: changes.name.trim() })
     .eq('id', id)
     .select('id');
   if (error) throw error;
   requireChange(data);
 }
 
-// The database keeps the spot's items and moves them back to the category.
+// The database keeps the spot's items and inner spots, and moves them up one level.
 export async function deleteSpot(id: string) {
   const { data, error } = await supabase.from('spots').delete().eq('id', id).select('id');
   if (error) throw error;

@@ -6,7 +6,9 @@ import {
   groceryList,
   type Item,
   itemStatus,
+  nestSpots,
   parseCount,
+  type Spot,
 } from './items';
 
 jest.mock('./supabase', () => ({ supabase: {} }));
@@ -113,6 +115,26 @@ describe('countStatuses', () => {
     );
     expect(countStatuses(items)).toEqual({ out: 2, low: 1, ok: 1 });
     expect(countStatuses([])).toEqual({ out: 0, low: 0, ok: 0 });
+  });
+});
+
+describe('nestSpots', () => {
+  const spot = (id: string, parent_id?: string | null) => ({ id, parent_id }) as Spot;
+
+  it('puts inner spots under their outer one, in the order given', () => {
+    const [fridge, fruit, pantry, vegetables] = [spot('f', null), spot('1', 'f'), spot('p', null), spot('2', 'f')];
+    expect(nestSpots([fruit, fridge, pantry, vegetables])).toEqual([
+      { spot: fridge, innerSpots: [fruit, vegetables] },
+      { spot: pantry, innerSpots: [] },
+    ]);
+  });
+
+  it('keeps an inner spot whose outer one is missing, and spots saved before inner ones existed', () => {
+    const [orphan, old] = [spot('1', 'gone'), spot('2')];
+    expect(nestSpots([orphan, old])).toEqual([
+      { spot: orphan, innerSpots: [] },
+      { spot: old, innerSpots: [] },
+    ]);
   });
 });
 
