@@ -287,9 +287,10 @@ describe('the stock hamster', () => {
   it('works offline and when spots are missing', async () => {
     mockIsOnline = false;
     (listSpots as jest.Mock).mockRejectedValue(new Error('Network request failed'));
-    await renderWith([eggs, rice, outOfMilk]);
+    // Not half full, which is also what having no items shows.
+    await renderWith([eggs, outOfMilk]);
     expect(screen.getByText('1 thing to buy')).toBeTruthy();
-    expect(hamster().props.source.uri).toBe('half-full');
+    expect(hamster().props.source.uri).toBe('empty');
   });
 });
 
