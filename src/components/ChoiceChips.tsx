@@ -39,8 +39,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     justifyContent: 'center',
+    // A long label wraps inside its chip instead of running off the screen.
+    maxWidth: '100%',
     minHeight: 44,
     paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   selected: {
     backgroundColor: colors.accent,

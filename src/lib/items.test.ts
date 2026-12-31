@@ -1,6 +1,7 @@
 import {
   canEditItems,
   countStatuses,
+  createSpot,
   formatItemCount,
   formatStock,
   groceryList,
@@ -9,9 +10,17 @@ import {
   nestSpots,
   parseCount,
   type Spot,
+  updateSpot,
 } from './items';
 
-jest.mock('./supabase', () => ({ supabase: {} }));
+// The real client with a stand-in for the network, so tests can check exactly what's sent.
+const mockFetch = jest.fn();
+jest.mock('./supabase', () => ({
+  supabase: jest.requireActual('@supabase/supabase-js').createClient('http://localhost', 'key', {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: (...request: unknown[]) => mockFetch(...request) },
+  }),
+}));
 
 describe('canEditItems', () => {
   it.each([
@@ -135,6 +144,41 @@ describe('nestSpots', () => {
       { spot: orphan, innerSpots: [] },
       { spot: old, innerSpots: [] },
     ]);
+  });
+});
+
+describe('saving a spot', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockFetch.mockImplementation(async () => new Response('[{"id":"s1"}]', { status: 200 }));
+  });
+
+  function sent() {
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, { method, body }] = mockFetch.mock.calls[0];
+    return { method, path: new URL(url).pathname, id: new URL(url).searchParams.get('id'), body: JSON.parse(body) };
+  }
+
+  it.each([
+    ['inside another spot', 's2'],
+    ['directly in the category', null],
+  ])('adds one %s', async (_, parentId) => {
+    await createSpot({ household_id: 'h1', category_id: 'c1', parent_id: parentId, name: ' Drawer ' });
+    expect(sent()).toMatchObject({
+      method: 'POST',
+      path: '/rest/v1/spots',
+      body: { household_id: 'h1', category_id: 'c1', parent_id: parentId, name: 'Drawer' },
+    });
+  });
+
+  // toStrictEqual, so a rename that also sent a place would fail.
+  it.each([
+    ['moves one into another spot', { name: 'Drawer', parent_id: 's2' }],
+    ['moves one out to the category', { name: 'Drawer', parent_id: null }],
+    ['renames one without sending a place', { name: 'Drawer' }],
+  ])('%s', async (_, changes) => {
+    await updateSpot('s1', { ...changes, name: ' Drawer ' });
+    expect(sent()).toStrictEqual({ method: 'PATCH', path: '/rest/v1/spots', id: 'eq.s1', body: changes });
   });
 });
 

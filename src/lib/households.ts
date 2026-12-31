@@ -24,6 +24,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 const ERROR_CODE_MESSAGES: Record<string, string> = {
   '23503': 'Something here was just moved or deleted. Go back and try again.',
   '23505': 'That name is already in use here. Try a different one.',
+  // A deadlock: two changes each waited for the other, so the database refused one of them.
+  '40P01': 'Someone else made a change at the same moment. Nothing was changed. Try again.',
   '42501': "You don't have permission to do that.",
 };
 
