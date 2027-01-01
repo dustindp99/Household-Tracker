@@ -31,6 +31,10 @@ jest.mock('@/lib/items', () => ({
   listSpots: jest.fn(),
   setInStock: jest.fn(),
 }));
+// Every picture is the same in tests by default, so these tell them apart.
+jest.mock('../../assets/hamster-full.png', () => ({ uri: 'full' }));
+jest.mock('../../assets/hamster-half-full.png', () => ({ uri: 'half-full' }));
+jest.mock('../../assets/hamster-empty.png', () => ({ uri: 'empty' }));
 jest.mock('@/lib/useHouseholdSync', () => ({ useHouseholdSync: jest.fn() }));
 jest.mock('@/lib/useIsOnline', () => ({ useIsOnline: () => mockIsOnline }));
 
@@ -49,28 +53,30 @@ function testClient() {
 
 const stock = { quantity: null, in_stock: null, low_threshold: null, marked_low: false };
 
+const someItems = [
+  { ...stock, id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6 },
+  { ...stock, id: 'i2', category_id: 'c1', name: 'Dish soap', tracking_type: 'yes_no', in_stock: false },
+  {
+    ...stock,
+    id: 'i3',
+    category_id: 'c2',
+    name: 'Toothpaste',
+    tracking_type: 'counter',
+    quantity: 1,
+    low_threshold: 1,
+  },
+];
+
 async function renderAs(
   role: string | null,
   categories = [{ id: 'c1', name: 'Kitchen' }, { id: 'c2', name: 'Bathroom' }],
   moreItems: object[] = [],
+  items: object[] = [...someItems, ...moreItems],
 ) {
   (getHousehold as jest.Mock).mockResolvedValue({ id: 'h1', name: 'Home' });
   (listMembers as jest.Mock).mockResolvedValue(role ? [{ user_id: 'me', role }] : []);
   (listCategories as jest.Mock).mockResolvedValue(categories);
-  (listItems as jest.Mock).mockResolvedValue([
-    { ...stock, id: 'i1', category_id: 'c1', name: 'Eggs', tracking_type: 'counter', quantity: 6 },
-    { ...stock, id: 'i2', category_id: 'c1', name: 'Dish soap', tracking_type: 'yes_no', in_stock: false },
-    {
-      ...stock,
-      id: 'i3',
-      category_id: 'c2',
-      name: 'Toothpaste',
-      tracking_type: 'counter',
-      quantity: 1,
-      low_threshold: 1,
-    },
-    ...moreItems,
-  ]);
+  (listItems as jest.Mock).mockResolvedValue(items);
   const client = testClient();
   await render(
     <QueryClientProvider client={client}>
@@ -204,6 +210,88 @@ it('turns off changes while offline but keeps showing stock', async () => {
   expect(screen.getByText(/You're offline/)).toBeTruthy();
   expect(screen.queryByLabelText('Add one Eggs')).toBeNull();
   expect(screen.queryByText('Add category')).toBeNull();
+});
+
+describe('the stock hamster', () => {
+  const counter = { ...stock, category_id: 'c1', tracking_type: 'counter' };
+  const eggs = { ...counter, id: 'i1', name: 'Eggs', quantity: 6 };
+  const rice = { ...counter, id: 'i2', name: 'Rice', quantity: 2 };
+  const milk = { ...counter, id: 'i3', name: 'Milk', quantity: 1 };
+  const outOfMilk = { ...milk, quantity: 0 };
+  const stockText = /All stocked|to buy$/;
+
+  function hamster() {
+    const pictures = screen.container.queryAll((element) => element.type === 'Image');
+    expect(pictures).toHaveLength(1);
+    return pictures[0];
+  }
+
+  async function renderWith(items: object[]) {
+    const client = await renderAs('editor', undefined, undefined, items);
+    await screen.findByText('Home');
+    return client;
+  }
+
+  it.each([
+    ['full', 'All stocked', [eggs, rice, milk]],
+    ['half-full', '1 thing to buy', [eggs, rice, outOfMilk]],
+    ['empty', '1 thing to buy', [eggs, outOfMilk]],
+  ])('is %s and says "%s"', async (level, text, items) => {
+    await renderWith(items);
+    expect(hamster().props.source.uri).toBe(level);
+    expect(screen.getAllByText(stockText)).toHaveLength(1);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText('1 member')).toBeTruthy();
+  });
+
+  it('is half full with no stock text when there are no items', async () => {
+    await renderWith([]);
+    expect(hamster().props.source.uri).toBe('half-full');
+    expect(screen.queryByText(stockText)).toBeNull();
+    expect(screen.getByText('1 member')).toBeTruthy();
+  });
+
+  it('is skipped by screen readers, which read the text', async () => {
+    await renderWith([eggs]);
+    expect(hamster().props['aria-hidden']).toBe(true);
+    expect(screen.getByText('All stocked', { includeHiddenElements: false })).toBeTruthy();
+  });
+
+  it("changes with this phone's taps and with other members' changes", async () => {
+    (adjustQuantity as jest.Mock).mockResolvedValue(undefined);
+    const client = await renderWith([eggs, rice, milk]);
+    (listItems as jest.Mock).mockResolvedValue([eggs, rice, outOfMilk]);
+    await fireEvent.press(screen.getByLabelText('Use one Milk'));
+    expect(await screen.findByText('1 thing to buy')).toBeTruthy();
+    expect(hamster().props.source.uri).toBe('half-full');
+
+    // What live sync does when someone else changes stock.
+    (listItems as jest.Mock).mockResolvedValue([eggs, { ...rice, quantity: 0 }, outOfMilk]);
+    await act(() => client.invalidateQueries({ queryKey: ['households', 'h1'] }));
+    expect(await screen.findByText('2 things to buy')).toBeTruthy();
+    expect(hamster().props.source.uri).toBe('empty');
+  });
+
+  it('counts items in spots and inner spots, like the grocery list button', async () => {
+    (listSpots as jest.Mock).mockResolvedValue([
+      { id: 's1', category_id: 'c1', parent_id: null, name: 'Fridge' },
+      { id: 's2', category_id: 'c1', parent_id: 's1', name: 'Drawer' },
+    ]);
+    await renderWith([eggs, { ...rice, quantity: 0, spot_id: 's1' }, { ...outOfMilk, spot_id: 's2' }]);
+    expect(screen.queryByText('Milk')).toBeNull();
+    expect(screen.getByText('2 things to buy')).toBeTruthy();
+    expect(screen.getByLabelText('Grocery list, 2 to buy')).toBeTruthy();
+    expect(hamster().props.source.uri).toBe('empty');
+  });
+
+  it('works offline and when spots are missing', async () => {
+    mockIsOnline = false;
+    (listSpots as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+    // Not half full, which is also what having no items shows.
+    await renderWith([eggs, outOfMilk]);
+    expect(screen.getByText('1 thing to buy')).toBeTruthy();
+    expect(hamster().props.source.uri).toBe('empty');
+  });
 });
 
 describe('spots', () => {

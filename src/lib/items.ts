@@ -36,6 +36,22 @@ export function itemStatus(item: StockFields): ItemStatus {
   return 'ok';
 }
 
+export type StockLevel = 'full' | 'half-full' | 'empty';
+
+// How well stocked a household is. Half its items being low or out is enough to count as empty,
+// and one with no items yet is neither full nor empty.
+export function stockLevel(items: StockFields[]): StockLevel {
+  if (items.length === 0) return 'half-full';
+  const toBuy = items.filter((item) => itemStatus(item) !== 'ok').length;
+  if (toBuy === 0) return 'full';
+  return toBuy * 2 >= items.length ? 'empty' : 'half-full';
+}
+
+export function formatToBuy(toBuy: number): string {
+  if (toBuy === 0) return 'All stocked';
+  return toBuy === 1 ? '1 thing to buy' : `${toBuy} things to buy`;
+}
+
 export type GrocerySection = { category: Category; items: Item[] };
 
 // Items that are out or low, grouped by category in the household's order, out before low.
